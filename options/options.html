@@ -55,7 +55,6 @@
     <label class="opt"><input type="checkbox" data-key="shiftClickMini"><span><b>Shift-click opens a link in a mini window</b><small>A small window with one page and no tabs. Press <kbd class="mod-o"></kbd> inside it to move the page to your main window.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="externalToMini"><span><b>Links from other apps open in a mini window</b><small>Experimental. Chrome does not say where a new tab came from, so Arcadia guesses from window focus and can guess wrong.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="collapseOtherSpaces"><span><b>Fold other spaces' groups in the tab strip</b><small>Only the current space's group stays open. Opening another group switches to that space.</small></span></label>
-    <label class="opt"><input type="checkbox" data-key="pinsPerSpace"><span><b>Pinned tabs belong to their space</b><small>A tab you pin in Chrome's own tab strip is pinned to the current space only. Turn off to pin it in every space.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="keepPinned"><span><b>With Chrome's vertical tabs: a closed pinned tab reopens asleep</b><small>Arcadia's sidebar keeps a closed pinned tab in its list without this. Chrome's strip cannot, so the tab is reopened in the background once to get its icon, then put to sleep.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="searchHistory"><span><b>Command bar looks in history and bookmarks</b><small>Read from Chrome on this computer as you type. Nothing is copied or kept.</small></span></label>
     <label class="opt select"><span><b>Close tabs you have not used for</b><small>Unpinned tabs only. Reopen them from Recently closed (the clock at the bottom of the sidebar) or Chrome's History menu.</small></span>
@@ -67,7 +66,7 @@
         <option value="720">30 days</option>
       </select>
     </label>
-    <label class="opt select"><span><b>Sidebar</b><small>Arcadia's sidebar has the full design: tiles, pinned tabs, swipe between spaces. With Chrome's vertical tabs instead, spaces are groups in Chrome's strip and the toolbar icon opens a spaces menu.</small></span>
+    <label class="opt select"><span><b>Sidebar</b><small>Arcadia's sidebar has the full design: pinned tabs, spaces, swipe between them. With Chrome's vertical tabs instead, spaces are groups in Chrome's strip and the toolbar icon opens a spaces menu.</small></span>
       <select data-key="sidebar" data-kind="text">
         <option value="arcadia">Arcadia's sidebar</option>
         <option value="chrome">Chrome's vertical tabs</option>

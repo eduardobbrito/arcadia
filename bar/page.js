@@ -1,7 +1,7 @@
 // bar.html: the command bar as an in-page overlay (inside an iframe), a full tab, or a mini window.
 
 import { mountBar } from './bar.js';
-import { tint, spaceLabel } from '../lib/shared.js';
+import { tint, spaceLabel, spaceName } from '../lib/shared.js';
 
 const params = new URLSearchParams(location.search);
 const embedded = window.top !== window;
@@ -33,6 +33,8 @@ const bar = mountBar(document.getElementById('root'), {
     tint(document.body, r.space.color);
     const label = document.getElementById('ab-space');
     label.textContent = mode === 'mini' ? 'Mini window' : spaceLabel(r.space);
+    // In Chrome's tab strip a space's start page reads as the space.
+    if (mode === 'tab') document.title = spaceName(r.space);
     label.hidden = false;
   },
 });

@@ -43,11 +43,10 @@ settings.
 
 | | |
 |---|---|
-| **Sidebar** | In Chrome's side panel, washed in the current space's colour: tiles for tabs pinned in every space, the space's own pinned tabs, then its open tabs. Drag to reorder, pin or unpin; right-click for more. |
+| **Sidebar** | In Chrome's side panel, washed in the current space's colour: your pinned tabs, then the space's open tabs. Drag to reorder, pin or unpin; right-click for more. |
 | **Every tab group is a space** | Each tab group in the window is a space, in tab-strip order, with the group's name and colour. Tabs in no group are your first space. Switch with a two-finger swipe across the sidebar, the icons at the bottom, a shortcut, the command bar, or by clicking a tab or group in Chrome's own strip. |
 | **New tabs land in the current space** | Any tab you open joins the space you are in. |
-| **Pinned tabs** | Drag a tab above the line to pin it to the space. Closing a pinned tab only puts it to sleep; it stays in the list and wakes on click. If it wanders off, hover for **Back**. |
-| **Pinned in every space** | Drag a tab to the tiles at the top, or right-click › *Keep pinned in every space*. |
+| **Pinned tabs** | Chrome's own pinned tabs, the same in every space. Pin a tab in Chrome or drag it above the line in the sidebar. Closing a pinned tab only puts it to sleep; it stays in the list and wakes on click. If it wanders off, hover for **Back**. |
 | **Command bar on ⌘T** | A floating bar over the page: type an address, a search, the name of an open tab, a pinned tab, or a command. ⌘↩ opens in a background tab. It also does sums. |
 | **⇧⌘C copies the link** | With tracking parameters removed, and a small confirmation. |
 | **Mini window** | A small window with one page and no tab strip. Shift-click a link, right-click › *Open link in mini window*, or press the shortcut. ⌘O inside it moves the page to your main window. |
@@ -75,8 +74,8 @@ actually assigned.
 every group open in the window is another, in tab-strip order. A space takes
 its name and colour from its group: rename or recolour the group in Chrome and
 the space follows, and the other way round. Arcadia adds an icon (shown as a
-coloured dot until you choose one) and per-space pinned tabs, and finds them
-again by the group's name after a restart. Making a space in Arcadia makes a
+coloured dot until you choose one), and finds it again by the group's name
+after a restart. Making a space in Arcadia makes a
 group; removing a space ungroups its tabs into the first space and closes
 nothing.
 
@@ -92,27 +91,29 @@ across restarts. Two of Chrome's own actions still take a group away:
 
 - **Close group** (right-click the group's label, or ⌥⇧W) closes it but keeps
   it saved as a chip in the bookmarks bar. Click the chip and the space comes
-  back with its icon and pinned tabs. Closing a window on its own, rather than
+  back with its icon. Closing a window on its own, rather than
   quitting, likely does the same to its groups.
 - **⌘W on a group's last tab** makes Chrome ask "Close tab and delete group?".
   Delete group removes it for good, chip included; Cancel leaves everything
   as it was. Leave "Don't ask again" unticked, or ⌘W will delete without
   asking.
 
-Closing a space's last tab with the × in Arcadia's sidebar avoids both: the tab
-becomes the space's start page and the group stays. If a group was deleted,
-making a new group with the same name brings back the space's icon and pinned
-tabs.
+**A space down to one tab keeps a spare.** Arcadia adds the space's start page
+to any group with only one tab of its own, so ⌘W on that tab is never closing
+the group's last tab: no question from Chrome, and the space stays, showing
+its start page, as an empty space did in Arc. The spare shows in Chrome's tab
+strip, named after the space, but not in Arcadia's sidebar, and it goes again
+once the space has two tabs of its own. Close the spare yourself and Arcadia
+leaves it out until the space has two tabs again. If a group was deleted,
+making a new group with the same name brings back the space's icon.
 
 **Spaces belong to a window.** Tab groups live in one window, so each window
 has its own spaces. The first space's tabs always show in Chrome's own strip,
 since tabs in no group cannot be folded.
 
-**Pinned tabs are Chrome pinned tabs that move with the space.** When you leave
-a space, its pinned tabs are unpinned and tucked into its folded group (the
-first space's simply stay out of every group); when you return they are pinned
-again. Nothing reloads. To keep a tab such as your email in every space, drag
-it to the tiles at the top of the sidebar.
+**Pinned tabs are Chrome's pinned tabs, in every space.** A pinned tab belongs to
+no group, so it belongs to every space: the sidebar lists the same pinned tabs
+whichever space is open, and switching never unpins anything.
 
 **Spaces share logins.** Chrome has no way for an extension to separate cookies
 inside one profile. For separate logins, use separate Chrome profiles and load
@@ -133,7 +134,7 @@ does not say where a tab came from, so this is a guess based on window focus.
 
 **Prefer Chrome's vertical tabs?** In settings, set *Sidebar* to *Chrome's
 vertical tabs*. Spaces then show as groups in Chrome's strip, pinned tabs as
-its tiles, and the toolbar icon opens a spaces menu. Chrome's strip cannot
+its pinned row, and the toolbar icon opens a spaces menu. Chrome's strip cannot
 show Arcadia's design or take the swipe gesture.
 
 ## Privacy

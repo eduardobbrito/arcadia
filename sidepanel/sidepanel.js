@@ -5,6 +5,7 @@
 import { COLORS, ICON, hostOf, iconFor, cachedIcon, tint, send, spaceName, spaceLabel } from '../lib/shared.js';
 import { spaceForm } from '../lib/space-form.js';
 import { mountBar } from '../bar/bar.js';
+import { swipeTracker } from '../lib/swipe.js';
 
 const $ = (id) => document.getElementById(id);
 const isMac = /Mac/.test(navigator.platform);
@@ -48,6 +49,7 @@ async function refresh() {
     const v = await send('view:get', { windowId: WIN });
     if (v?.ok) {
       view = v;
+      if (heading && v.activeSpaceId === heading.id) heading = null;
       render();
     }
   } finally {
@@ -187,7 +189,7 @@ function render() {
   $('empty').hidden = view.today.length > 0;
   $('empty').textContent = view.pinned.length
     ? `No other tabs open in ${spaceName(sp)}.`
-    : `Nothing open in ${spaceName(sp)} yet. Press ${isMac ? '⌘T' : 'Ctrl+T'} to start, or drag a tab above the line to pin it.`;
+    : `Nothing open in ${spaceName(sp)} yet. Press ${isMac ? '⌘T' : 'Ctrl+T'} to start, or drag a tab above the line to pin it in every space.`;
   $('clear').hidden = view.today.filter((t) => !t.active && !t.audible).length === 0;
 
   const many = view.spaces.length > 1;
@@ -345,9 +347,13 @@ $('dots').addEventListener('click', (e) => {
 
 // Two-finger swipe across the sidebar moves between spaces. The lists follow the
 // fingers; past the threshold the neighbouring space takes over. There is no wrap
-// at either end, only a little give.
+// at either end, only a little give. lib/swipe.js tells one swipe from the next.
 const SWIPE_COMMIT = 110;
-const swipe = { x: 0, done: false, timer: null };
+const tracker = swipeTracker();
+let swipeTimer = null;
+// The space a swipe already switched to, until the sidebar shows it, so the next swipe
+// counts from there rather than from the space still on screen.
+let heading = null;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function pull(px) {
@@ -367,29 +373,35 @@ function settle() {
   }
 }
 
+function here() {
+  if (heading && Date.now() - heading.at < 2000 && view.spaces.some((s) => s.id === heading.id)) return heading.id;
+  heading = null;
+  return view.activeSpaceId;
+}
+
 $('app').addEventListener(
   'wheel',
   (e) => {
     if (!view || view.spaces.length < 2 || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.5) return;
     e.preventDefault();
-    clearTimeout(swipe.timer);
-    // Trackpads keep sending momentum after the fingers lift; the gesture ends when it goes quiet.
-    swipe.timer = setTimeout(() => {
-      if (!swipe.done) settle();
-      swipe.x = 0;
-      swipe.done = false;
-    }, 180);
-    if (swipe.done) return;
-    swipe.x += e.deltaX;
-    const i = view.spaces.findIndex((s) => s.id === view.activeSpaceId);
-    const next = view.spaces[i + (swipe.x > 0 ? 1 : -1)];
-    if (next && Math.abs(swipe.x) >= SWIPE_COMMIT) {
-      swipe.done = true;
+    clearTimeout(swipeTimer);
+    // When the events stop, a swipe that did not switch springs back.
+    swipeTimer = setTimeout(() => {
+      tracker.reset();
+      settle();
+    }, 160);
+    const x = tracker.feed(e.deltaX, e.timeStamp);
+    if (x === null) return; // the tail of a swipe that already switched
+    const i = view.spaces.findIndex((s) => s.id === here());
+    const next = view.spaces[i + (x > 0 ? 1 : -1)];
+    if (next && Math.abs(x) >= SWIPE_COMMIT) {
+      tracker.switched();
+      heading = { id: next.id, at: Date.now() };
       pull(0);
       send('space:switch', { windowId: WIN, id: next.id });
       return;
     }
-    pull(-(next ? swipe.x * 0.45 : Math.sign(swipe.x) * Math.min(14, Math.abs(swipe.x) * 0.12)));
+    pull(-(next ? x * 0.45 : Math.sign(x) * Math.min(14, Math.abs(x) * 0.12)));
   },
   { passive: false },
 );
@@ -496,8 +508,8 @@ document.addEventListener('drop', (e) => {
   e.preventDefault();
   const src = drag.kind === 'tab' ? { kind: 'tab', id: drag.tabId } : { kind: 'item', id: drag.id };
   if (target.zone === 'space') {
-    if (drag.zone === 'pinned') send('item:place', { windowId: WIN, src, dest: { zone: 'pinned', spaceId: target.spaceId } });
-    else if (drag.tabId != null) send('tab:toSpace', { windowId: WIN, tabId: drag.tabId, spaceId: target.spaceId });
+    // A pinned tab is in every space already, so only open tabs move.
+    if (drag.zone === 'today') send('tab:toSpace', { windowId: WIN, tabId: drag.tabId, spaceId: target.spaceId });
   } else if (target.zone === 'today') {
     send('item:place', { windowId: WIN, src, dest: { zone: 'today', beforeTabId: target.beforeTabId } });
   } else {
@@ -570,13 +582,11 @@ document.addEventListener('contextmenu', (e) => {
   const place = (dest) => send('item:place', { windowId: WIN, src: info.kind === 'tab' ? { kind: 'tab', id: info.tabId } : { kind: 'item', id: info.id }, dest });
   const others = view.spaces.filter((s) => s.id !== view.activeSpaceId);
   const live = info.tabId != null;
-  const sp = view.spaces.find((s) => s.id === view.activeSpaceId);
   const items = [];
 
   if (info.zone === 'today') {
     items.push(
-      { label: `Pin to ${spaceName(sp)}`, run: () => place({ zone: 'pinned' }) },
-      { label: 'Keep pinned in every space', run: () => place({ zone: 'favs' }) },
+      { label: 'Pin', run: () => place({ zone: 'pinned' }) },
       '-',
       { label: 'Copy link', run: () => copyText(info.url) },
       { label: 'Duplicate', run: () => chrome.tabs.duplicate(info.tabId) },
@@ -595,9 +605,6 @@ document.addEventListener('contextmenu', (e) => {
       entry?.moved && { label: 'Go back to the pinned page', run: () => send('item:reset', { windowId: WIN, id: info.id }) },
       entry?.moved && { label: 'Pin this page instead', run: () => send('item:seturl', { windowId: WIN, id: info.id }) },
       '-',
-      info.zone === 'pinned' && { label: 'Keep pinned in every space', run: () => place({ zone: 'favs' }) },
-      info.zone === 'favs' && { label: `Pin to ${spaceName(sp)} only`, run: () => place({ zone: 'pinned' }) },
-      ...(info.zone === 'pinned' ? others.map((s) => ({ label: `Move to ${spaceLabel(s)}`, run: () => place({ zone: 'pinned', spaceId: s.id }) })) : []),
       { label: 'Unpin', run: () => (live ? place({ zone: 'today' }) : send('item:remove', { windowId: WIN, id: info.id })) },
       live && '-',
       live && { label: 'Close tab', run: () => closeTab(info) },

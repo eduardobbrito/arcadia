@@ -2,9 +2,8 @@
 //
 // Owns all state. Every tab group open in a window is a space, and the tabs in no
 // group are the first space. Switching folds the other groups; Arcadia never closes
-// one, so Chrome's session restore brings them all back. Pinned tabs are Chrome
-// pinned tabs that follow the space: the current space's are pinned, other spaces'
-// wait inside their group. The sidebar is Arcadia's panel in Chrome's side panel
+// one, so Chrome's session restore brings them all back. Pinned tabs are Chrome's
+// own pinned tabs, the same in every space. The sidebar is Arcadia's panel in Chrome's side panel
 // (sidepanel/), or, if the user prefers, Chrome's own vertical tab strip with a
 // spaces menu (popup/).
 // Pages talk to this file through chrome.runtime messages and re-read their view
@@ -12,7 +11,7 @@
 //
 // Privacy: this file makes no network requests and keeps no record of browsing.
 // Disk (chrome.storage.local) holds only what the user creates: spaces (name, colour,
-// icon), pinned entries, favorites, settings and which space was last open. It holds
+// icon), pinned entries, settings and which space was last open. It holds
 // no list of a space's tabs: those live in Chrome's own tab groups. Tab and group ids
 // live in session memory.
 
@@ -31,7 +30,6 @@ const DEFAULT_SETTINGS = {
   searchHistory: true, // the command bar looks in Chrome's history and bookmarks (read only)
   externalToMini: false, // links from other apps open in a mini window (experimental)
   collapseOtherSpaces: true,
-  pinsPerSpace: true, // a tab pinned in Chrome belongs to the space it was pinned in
   sidebar: 'arcadia', // 'arcadia': Arcadia's sidebar in Chrome's side panel; 'chrome': Chrome's vertical tabs
   keepPinned: true, // with Chrome's vertical tabs: a closed pinned tab reopens asleep
   panelNav: false, // back/forward/address row at the top of Arcadia's sidebar
@@ -40,7 +38,8 @@ const DEFAULT_SETTINGS = {
   miniHeight: 700,
 };
 
-let S = null; // persistent: spaces, pinned, favorites, settings
+// S.favorites holds the pinned tabs, shown in every space. (S.pinned held per-space pins before 0.3.)
+let S = null; // persistent: spaces, favorites, settings
 let T = null; // per browser session: group/tab links
 let selfUntil = 0; // tabs created before this timestamp are ours
 
@@ -54,6 +53,8 @@ const spaceById = (id) => S.spaces.find((s) => s.id === id) || null;
 const initialSpace = () => S.spaces.find((s) => s.initial) || S.spaces[0];
 const START_URL = `${BAR_URL}?mode=tab`;
 const spaceLabel = (sp) => `${sp.emoji ? `${sp.emoji} ` : ''}${sp.name || 'Untitled space'}`;
+// A space's start page: the full-tab command bar.
+const isStart = (t) => (t.url || t.pendingUrl || '').startsWith(START_URL);
 // Each group's folded state as last seen, so a group opened in Chrome's tab strip can be told apart.
 const folded = new Map();
 
@@ -71,9 +72,16 @@ const ready = (async () => {
     settings: { ...DEFAULT_SETTINGS, ...Object.fromEntries(Object.entries(l.settings || {}).filter(([k]) => k in DEFAULT_SETTINGS)) },
   };
   // Before 0.2 the first space was simply the first in the list.
-  const migrated = !S.spaces.some((sp) => sp.initial);
+  let migrated = !S.spaces.some((sp) => sp.initial);
   if (migrated) S.spaces[0].initial = true;
-  if (fresh || migrated || !l.settings) await chrome.storage.local.set({ spaces: S.spaces, settings: S.settings });
+  // Before 0.3 each space had its own pinned tabs. They now form one list, shown in every space.
+  const legacy = [initialSpace(), ...S.spaces.filter((sp) => !sp.initial)].flatMap((sp) => S.pinned[sp.id] || []);
+  for (const it of legacy) if (!S.favorites.some((f) => f.url === it.url)) S.favorites.push(it);
+  if (Object.keys(S.pinned).length) {
+    S.pinned = {};
+    migrated = true;
+  }
+  if (fresh || migrated || !l.settings) await chrome.storage.local.set({ spaces: S.spaces, settings: S.settings, favorites: S.favorites, pinned: S.pinned });
   const s = await chrome.storage.session.get('T');
   T = s.T || {
     boot: Date.now(),
@@ -96,6 +104,8 @@ const ready = (async () => {
   };
   T.seen ||= {};
   T.seenAll ||= {};
+  T.spares ||= {}; // tabId -> groupId for spare start pages
+  T.noSpare ||= {}; // groupId -> true after the user closed that group's spare
   T.born ||= {};
 })();
 
@@ -328,16 +338,56 @@ function relink(windowId, L) {
       used.add(t.id);
     }
   };
+  // Pinned tabs first. A tab that 0.2 unpinned while its space was away is found by
+  // its exact address, and pinned again.
   const pinnedTabs = L.tabs.filter((t) => t.pinned);
   for (const f of S.favorites) claim(f, pinnedTabs);
-  for (const sp of S.spaces) {
-    if (!S.pinned[sp.id]?.length) continue;
-    const mine = L.tabs.filter((t) => !t.pinned && spaceOfTab(t, L) === sp.id);
-    for (const p of S.pinned[sp.id]) claim(p, [...mine, ...pinnedTabs]);
+  const loose = L.tabs.filter((t) => !t.pinned && !isStart(t));
+  for (const f of S.favorites) {
+    if (map[f.id] != null) continue;
+    const t = loose.find((x) => !used.has(x.id) && x.url === f.url);
+    if (t) {
+      map[f.id] = t.id;
+      used.add(t.id);
+    }
   }
 }
 
 // ---------------------------------------------------------------- reconcile
+
+// A space down to its last tab gets its start page as a spare, so closing that tab
+// with ⌘W never closes the group's last tab, which makes Chrome offer to delete the
+// group. The spare goes again once the space has two tabs of its own. Not during
+// start-up, while Chrome is still restoring groups tab by tab.
+// If the user closes a spare, it stays away until the space has two tabs of its own again.
+const dropping = new Set(); // spares Arcadia itself is closing
+async function keepSpare(windowId, L) {
+  if (Date.now() - T.boot < 8000) return false;
+  let changed = false;
+  for (const g of L.groups) {
+    const inGroup = L.tabs.filter((t) => t.groupId === g.id);
+    const starts = inGroup.filter(isStart);
+    const own = inGroup.length - starts.length;
+    for (const t of starts) T.spares[t.id] = g.id;
+    if (own >= 2) delete T.noSpare[g.id];
+    const front = starts.find((t) => t.active);
+    const keep = own <= 1 ? front || starts[0] : front; // never close the page you are on
+    const drop = starts.filter((t) => t !== keep).map((t) => t.id);
+    if (drop.length) {
+      for (const id of drop) dropping.add(id);
+      await chrome.tabs.remove(drop).catch(() => {});
+      changed = true;
+    }
+    if (own <= 1 && !keep && !T.noSpare[g.id]) {
+      const spare = await createTab({ windowId, url: START_URL, active: false, index: Math.max(...inGroup.map((t) => t.index)) + 1 });
+      T.seen[spare.id] = true;
+      T.spares[spare.id] = g.id;
+      await chrome.tabs.group({ tabIds: [spare.id], groupId: g.id });
+      changed = true;
+    }
+  }
+  return changed;
+}
 
 // Idempotent: brings one window's groups and pinned tabs in line with the spaces.
 async function reconcile(windowId) {
@@ -371,52 +421,30 @@ async function reconcile(windowId) {
     const active = activeSpace(windowId, L);
     const map = liveMap(windowId);
 
-    // A tab pinned in Chrome becomes a pinned entry: of this space, or of every space.
+    // Every tab pinned in Chrome is a pinned tab of every space.
     let added = false;
     for (const t of L.tabs) {
       if (!t.pinned || itemOfTab(windowId, t.id)) continue;
       const url = t.url || t.pendingUrl;
       if (!url || url.startsWith(BAR_URL)) continue;
-      let it = [...S.favorites, ...(S.pinned[active] || [])].find((x) => map[x.id] == null && x.url === url);
+      let it = S.favorites.find((x) => map[x.id] == null && x.url === url);
       if (!it) {
         it = { id: uid(), title: t.title || hostOf(url) || 'Pinned tab', url };
-        (S.settings.pinsPerSpace ? (S.pinned[active] ||= []) : S.favorites).push(it);
+        S.favorites.push(it);
         added = true;
       }
       map[it.id] = t.id;
     }
-    if (added) await saveS('pinned', 'favorites');
+    if (added) await saveS('favorites');
 
-    // Pinned tabs follow the space. This space's, and the ones kept everywhere, are
-    // pinned in Chrome; other spaces' wait, unpinned, inside their own group (the
-    // first space's simply stay out of every group).
-    const byId = new Map(L.tabs.map((t) => [t.id, t]));
-    const tuck = new Map();
+    // Pinned tabs stay pinned whichever space is open. Nothing is unpinned on a switch.
     let moved = false;
     for (const f of S.favorites) {
-      const t = byId.get(map[f.id]);
+      const t = L.tabs.find((x) => x.id === map[f.id]);
       if (t && !t.pinned && !pendingUnpin.has(t.id)) moved = (await setPinned(t, true)) || moved;
     }
-    for (const sp of S.spaces) {
-      for (const p of S.pinned[sp.id] || []) {
-        const t = byId.get(map[p.id]);
-        if (!t) continue;
-        if (sp.id === active) {
-          if (!t.pinned && !pendingUnpin.has(t.id)) moved = (await setPinned(t, true)) || moved;
-          continue;
-        }
-        const g = L.groupOf.get(sp.id);
-        if (!g && !sp.initial) continue; // its group is not open in this window: leave the tab be
-        if (t.pinned) moved = (await setPinned(t, false)) || moved;
-        if (g && (t.pinned || t.groupId !== g.id)) {
-          if (!tuck.has(sp.id)) tuck.set(sp.id, []);
-          tuck.get(sp.id).push(t.id);
-        }
-      }
-    }
-    if (moved || tuck.size) L = await layout(windowId);
-    for (const [sid, ids] of tuck) await joinSpace(L, ids, sid);
-    if (tuck.size) L = await layout(windowId);
+    if (await keepSpare(windowId, L)) moved = true;
+    if (moved) L = await layout(windowId);
 
     // Only the current space's group stays open; the rest fold away, never close.
     if (S.settings.collapseOtherSpaces) {
@@ -447,7 +475,7 @@ async function wakeMissing(windowId, active) {
   const liveAnywhere = (id) => Object.values(T.live).some((m) => m[id] != null);
   const now = Date.now();
   T.woke ||= {};
-  for (const it of [...S.favorites, ...(S.pinned[active] || [])]) {
+  for (const it of S.favorites) {
     if (liveAnywhere(it.id) || !/^https?:/.test(it.url)) continue;
     const recent = (T.woke[it.id] || []).filter((t) => now - t < 30000);
     if (recent.length >= 3) continue; // something keeps closing it; stop fighting
@@ -522,7 +550,8 @@ async function getView(windowId) {
       tab: slim(tab),
     };
   };
-  const today = L.tabs.filter((t) => !t.pinned && !linked.has(t.id) && spaceOfTab(t, L) === active);
+  // A space's start page is not one of its tabs, so it is not listed.
+  const today = L.tabs.filter((t) => !t.pinned && !linked.has(t.id) && !isStart(t) && spaceOfTab(t, L) === active);
   const counts = Object.fromEntries(L.order.map((id) => [id, 0]));
   for (const t of L.tabs) {
     if (t.pinned || (t.url || t.pendingUrl || '').startsWith(BAR_URL)) continue;
@@ -535,8 +564,8 @@ async function getView(windowId) {
     counts,
     spaces: L.order.map(spaceById),
     activeSpaceId: active,
-    favorites: S.favorites.map(shape),
-    pinned: (S.pinned[active] || []).map(shape),
+    favorites: [],
+    pinned: S.favorites.map(shape),
     today: today.map(slim),
     current: slim(L.tabs.find((t) => t.active)),
     settings: S.settings,
@@ -561,7 +590,9 @@ async function switchSpace(windowId, sid, { noCreate = false } = {}) {
   if (!L.order.includes(sid)) return;
   T.activeSpace[windowId] = sid;
   rememberSpace(sid);
-  const mine = L.tabs.filter((t) => !t.pinned && spaceOfTab(t, L) === sid);
+  const all = L.tabs.filter((t) => !t.pinned && spaceOfTab(t, L) === sid);
+  const own = all.filter((t) => !isStart(t));
+  const mine = own.length ? own : all; // the start page only when the space has nothing else
   // If the tab in front is already in this space (the user just picked it), keep it.
   const target = mine.find((t) => t.active) || mine.find((t) => t.id === T.lastTab[`${windowId}:${sid}`]) || mine[mine.length - 1];
   const g = L.groupOf.get(sid);
@@ -638,8 +669,11 @@ async function deleteSpace(id) {
   if (sp.initial) return { ok: false, error: 'The first space holds the tabs that are in no group, so it stays.' };
   for (const [gid, sid] of Object.entries(T.groupSpace)) {
     if (sid !== id) continue;
-    const ids = (await chrome.tabs.query({ groupId: Number(gid) })).map((t) => t.id);
+    const inGroup = await chrome.tabs.query({ groupId: Number(gid) });
+    const starts = inGroup.filter(isStart).map((t) => t.id);
+    const ids = inGroup.filter((t) => !isStart(t)).map((t) => t.id);
     if (ids.length) await chrome.tabs.ungroup(ids).catch(() => {});
+    if (starts.length) await chrome.tabs.remove(starts).catch(() => {});
     delete T.groupSpace[gid];
   }
   // Its pinned tabs stay open as ordinary tabs.
@@ -739,24 +773,12 @@ async function placeItem(windowId, src, dest) {
       await createTab({ windowId, url, active: false });
     }
   } else {
+    // A pinned tab is pinned in every space.
     const item = entry || { id: uid(), title: tab?.title || hostOf(url) || url, url };
-    if (dest.zone === 'pinned') {
-      const sid = spaceById(dest.spaceId) ? dest.spaceId : active;
-      const arr = (S.pinned[sid] ||= []);
-      arr.splice(clamp(dest.index ?? arr.length, 0, arr.length), 0, item);
-      if (tab) {
-        if (sid !== active) {
-          await setPinned(tab, false);
-          await tabsToSpace(windowId, [tab.id], sid);
-        }
-        liveMap(windowId)[item.id] = tab.id; // reconcile pins it in Chrome when its space is open
-      }
-    } else {
-      S.favorites.splice(clamp(dest.index ?? S.favorites.length, 0, S.favorites.length), 0, item);
-      if (tab) {
-        liveMap(windowId)[item.id] = tab.id;
-        if (!tab.pinned) await setPinned(tab, true);
-      }
+    S.favorites.splice(clamp(dest.index ?? S.favorites.length, 0, S.favorites.length), 0, item);
+    if (tab) {
+      liveMap(windowId)[item.id] = tab.id;
+      if (!tab.pinned) await setPinned(tab, true);
     }
   }
   await saveS('pinned', 'favorites');
@@ -1036,9 +1058,8 @@ const ACTIONS = [
   { id: 'pop-out', title: 'Open this tab in a mini window', words: 'little popup small', needsTab: true },
   { id: 'copy-url', title: 'Copy link', words: 'url address', needsTab: true },
   { id: 'copy-md', title: 'Copy link as Markdown', words: 'url address', needsTab: true },
-  { id: 'pin', title: 'Pin tab to this space', needsTab: true },
+  { id: 'pin', title: 'Pin tab', words: 'favorite favourite', needsTab: true },
   { id: 'unpin', title: 'Unpin tab', needsTab: true },
-  { id: 'fav', title: 'Keep tab pinned in every space', words: 'favorite favourite all', needsTab: true },
   { id: 'duplicate', title: 'Duplicate tab', needsTab: true },
   { id: 'mute', title: 'Mute or unmute tab', words: 'sound audio', needsTab: true },
   { id: 'close', title: 'Close tab', needsTab: true },
@@ -1164,8 +1185,7 @@ async function barQuery(text, windowId, ctxTab, selfTab) {
     const s = score(ql, tokens, it.title, it.url);
     if (s) saved.push({ s, item: { kind: 'item', key: `item:${it.id}`, id: it.id, title: it.title, sub: label, url: it.url, hint: 'Open' } });
   };
-  for (const f of S.favorites) addSaved(f, 'Pinned in every space');
-  for (const sp of S.spaces) for (const p of S.pinned[sp.id] || []) addSaved(p, `Pinned in ${sp.name || 'Untitled space'}`);
+  for (const f of S.favorites) addSaved(f, 'Pinned');
   saved.sort((a, b) => b.s - a.s);
 
   let hist = [];
@@ -1299,9 +1319,6 @@ async function runAction(id, windowId, tab) {
       break;
     case 'pin':
       if (tab) await placeItem(windowId, { kind: 'tab', id: tab.id }, { zone: 'pinned' });
-      break;
-    case 'fav':
-      if (tab) await placeItem(windowId, { kind: 'tab', id: tab.id }, { zone: 'favs' });
       break;
     case 'unpin': {
       const id = tab && itemOfTab(windowId, tab.id);
@@ -1495,7 +1512,7 @@ async function route(m, sender) {
       await saveS('settings');
       syncAlarm();
       await syncIcon();
-      if (['collapseOtherSpaces', 'keepPinned', 'pinsPerSpace', 'sidebar'].some((k) => k in patch)) await reconcileAll();
+      if (['collapseOtherSpaces', 'keepPinned', 'sidebar'].some((k) => k in patch)) await reconcileAll();
       notify();
       return { ok: true, settings: S.settings };
     }
@@ -1578,12 +1595,12 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) =>
     T.hist[windowId] = [tabId, ...(T.hist[windowId] || []).filter((id) => id !== tabId)].slice(0, 4);
     const tab = await getTab(tabId);
     if (!tab) return;
-    // A start page you walked away from closes itself, unless it is all that keeps a space open.
+    // A start page you walked away from closes itself. In a group it is the space's
+    // spare, which the next pass keeps or drops as the space needs.
     const left = before != null ? await getTab(before) : null;
-    if (left && left.windowId === windowId && (left.url || '').startsWith(BAR_URL)) {
-      const alone = left.groupId !== -1 && (await chrome.tabs.query({ groupId: left.groupId })).length === 1;
-      if (!alone) chrome.tabs.remove(left.id).catch(() => {});
-    }
+    if (left && left.windowId === windowId && (left.url || '').startsWith(BAR_URL) && left.groupId === -1) {
+      chrome.tabs.remove(left.id).catch(() => {});
+    } else if (left && left.groupId !== -1) scheduleReconcile(windowId, 30);
     if (!tab.pinned) {
       // Going to a tab in another space, from the sidebar, the command bar or Chrome's
       // own tab strip, switches to that space.
@@ -1646,6 +1663,10 @@ chrome.tabs.onRemoved.addListener((tabId, info) =>
     unlinkTab(tabId);
     delete T.born[tabId];
     delete T.seen[tabId];
+    // A spare the user closed stays away until its space has two tabs of its own again.
+    const spareOf = T.spares[tabId];
+    delete T.spares[tabId];
+    if (spareOf != null && !dropping.delete(tabId) && !info.isWindowClosing) T.noSpare[spareOf] = true;
     expectPin.delete(tabId);
     pendingUnpin.delete(tabId);
     clearTimeout(sleepers.get(tabId)?.timer);
@@ -1698,6 +1719,7 @@ chrome.tabGroups.onMoved.addListener((g) => notify(g.windowId));
 chrome.tabGroups.onRemoved.addListener((g) =>
   locked(async () => {
     delete T.groupSpace[g.id];
+    delete T.noSpare[g.id];
     folded.delete(g.id);
     pruneSpaces();
     scheduleReconcile(g.windowId);

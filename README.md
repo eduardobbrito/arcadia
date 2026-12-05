@@ -18,6 +18,12 @@ network access.
    panel position* to **left** in `chrome://settings/appearance`.
 5. **Turn off Chrome's vertical tabs** so there is one sidebar: right-click
    Chrome's tab strip and choose **Show Tabs Horizontally**.
+6. **Keep your spaces across restarts:** in `chrome://settings/onStartup`,
+   choose **Continue where you left off**. Chrome then reopens every tab group
+   that was open when you quit, and each comes back as a space.
+7. **Open any closed groups once.** Groups already closed (the coloured chips
+   in the bookmarks bar) are hidden from extensions. Click each chip once;
+   from then on Arcadia folds the group instead of closing it, so it stays.
 
 Repeat in each Chrome profile where you want it.
 
@@ -38,7 +44,7 @@ settings.
 | | |
 |---|---|
 | **Sidebar** | In Chrome's side panel, washed in the current space's colour: tiles for tabs pinned in every space, the space's own pinned tabs, then its open tabs. Drag to reorder, pin or unpin; right-click for more. |
-| **Spaces** | Each space has its own pinned tabs, open tabs, colour and icon. Switch with a two-finger swipe across the sidebar, the icons at the bottom, a shortcut, or the command bar. |
+| **Every tab group is a space** | Each tab group in the window is a space, in tab-strip order, with the group's name and colour. Tabs in no group are your first space. Switch with a two-finger swipe across the sidebar, the icons at the bottom, a shortcut, the command bar, or by clicking a tab or group in Chrome's own strip. |
 | **New tabs land in the current space** | Any tab you open joins the space you are in. |
 | **Pinned tabs** | Drag a tab above the line to pin it to the space. Closing a pinned tab only puts it to sleep; it stays in the list and wakes on click. If it wanders off, hover for **Back**. |
 | **Pinned in every space** | Drag a tab to the tiles at the top, or right-click › *Keep pinned in every space*. |
@@ -65,13 +71,37 @@ actually assigned.
 
 ## How it works, and what Chrome will not allow
 
-**Spaces are Chrome tab groups.** One group per space per window, and switching
-folds the others away, so Chrome's own tab strip stays in step with the
-sidebar. With a single space, no groups are created.
+**Every tab group is a space.** The tabs in no group are the first space;
+every group open in the window is another, in tab-strip order. A space takes
+its name and colour from its group: rename or recolour the group in Chrome and
+the space follows, and the other way round. Arcadia adds an icon (shown as a
+coloured dot until you choose one) and per-space pinned tabs, and finds them
+again by the group's name after a restart. Making a space in Arcadia makes a
+group; removing a space ungroups its tabs into the first space and closes
+nothing.
+
+**Switching folds, never closes.** Going to a space opens its group and folds
+the others, so Chrome's own tab strip stays in step with the sidebar. Opening a
+folded group in Chrome's strip, or clicking one of its tabs, switches to that
+space.
+
+**Closed groups are out of reach.** Chrome gives extensions no way to list or
+reopen a closed group, its name or its tabs. A space therefore shows only while
+its group is open. Chrome's **Continue where you left off** keeps groups open
+across restarts. A group still closes if you close it yourself, close its
+last tab with ⌘W, or close its window on its own; reopen its chip once and the
+space comes back with its icon and pinned tabs. Closing a space's last tab
+from Arcadia's sidebar keeps the space: the tab becomes its start page.
+
+**Spaces belong to a window.** Tab groups live in one window, so each window
+has its own spaces. The first space's tabs always show in Chrome's own strip,
+since tabs in no group cannot be folded.
 
 **Pinned tabs are Chrome pinned tabs that move with the space.** When you leave
-a space, its pinned tabs are unpinned and tucked into its folded group; when
-you return they are pinned again. Nothing reloads.
+a space, its pinned tabs are unpinned and tucked into its folded group (the
+first space's simply stay out of every group); when you return they are pinned
+again. Nothing reloads. To keep a tab such as your email in every space, drag
+it to the tiles at the top of the sidebar.
 
 **Spaces share logins.** Chrome has no way for an extension to separate cookies
 inside one profile. For separate logins, use separate Chrome profiles and load
@@ -103,8 +133,10 @@ show Arcadia's design or take the swipe gesture.
 - **No record of browsing.** No visited pages, clicks or events are logged or
   stored.
 - **What is stored**, in this Chrome profile only (`chrome.storage.local`):
-  your spaces, the tabs you pin (title and address at the moment you pinned
-  them), your settings, and which space was last open. That is all.
+  your spaces (name, colour, icon), the tabs you pin (title and address at the
+  moment you pinned them), your settings, and which space was last open. That
+  is all. Arcadia keeps no list of the tabs in a space; Chrome's own tab groups
+  hold those.
 - **In memory only** until Chrome quits: which tab belongs to which pinned
   entry, by numeric id. No addresses.
 - **History and bookmarks** are read locally while you type in the command bar.

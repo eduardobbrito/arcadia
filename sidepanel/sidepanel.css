@@ -255,6 +255,17 @@ button { font: inherit; color: inherit; cursor: default; }
 .dot:hover { background: var(--hover); opacity: 0.85; filter: none; }
 .dot[aria-selected="true"] { background: var(--hover); opacity: 1; filter: none; }
 .dot.over { outline: 2px solid var(--accent); opacity: 1; filter: none; }
+/* A space with no icon shows its group's colour. */
+.dot.swatch::before,
+#space-emoji.swatch::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: oklch(64% var(--sc, var(--c)) var(--sh, var(--h)));
+}
+#space-emoji.swatch { display: grid; place-items: center; width: 16px; height: 16px; }
 
 /* ---- floating pieces ---- */
 

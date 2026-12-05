@@ -33,7 +33,11 @@
         <strong>Press <kbd class="mod-t"></kbd>.</strong> The command bar opens over the page you are on. Type an address, a search, or the name of an open tab.
       </li>
       <li>
-        <strong>Add a space.</strong> Use the + at the bottom of the sidebar, then swipe sideways with two fingers on the sidebar to move between spaces. Drag a tab above the line to pin it to the space.
+        <strong>Keep your spaces across restarts.</strong> In Chrome's settings, set “On startup” to “Continue where you left off”. Chrome then reopens every tab group that was open when you quit, and each one comes back as a space.
+        <button type="button" data-open="chrome://settings/onStartup">Open startup settings</button>
+      </li>
+      <li>
+        <strong>Every tab group is a space.</strong> Tabs in no group are your first space. Swipe sideways with two fingers on the sidebar to move between spaces, or use the + at the bottom to make a new one. Groups you closed earlier (the chips in the bookmarks bar) are hidden from extensions: click each once to open it, and Arcadia keeps it from then on.
       </li>
       <li>
         <strong>Want separate logins?</strong> Chrome only separates cookies between Chrome profiles. Add Arcadia to each profile; each one gets its own sidebar and spaces.
@@ -50,7 +54,7 @@
     <label class="opt"><input type="checkbox" data-key="cleanLinks"><span><b>Clean copied links</b><small>Tracking parameters such as utm_source and fbclid are left out.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="shiftClickMini"><span><b>Shift-click opens a link in a mini window</b><small>A small window with one page and no tabs. Press <kbd class="mod-o"></kbd> inside it to move the page to your main window.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="externalToMini"><span><b>Links from other apps open in a mini window</b><small>Experimental. Chrome does not say where a new tab came from, so Arcadia guesses from window focus and can guess wrong.</small></span></label>
-    <label class="opt"><input type="checkbox" data-key="collapseOtherSpaces"><span><b>Fold other spaces away in the tab strip</b><small>Only the current space's group stays open. Opening another group switches to that space.</small></span></label>
+    <label class="opt"><input type="checkbox" data-key="collapseOtherSpaces"><span><b>Fold other spaces' groups in the tab strip</b><small>Only the current space's group stays open. Opening another group switches to that space.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="pinsPerSpace"><span><b>Pinned tabs belong to their space</b><small>A tab you pin in Chrome's own tab strip is pinned to the current space only. Turn off to pin it in every space.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="keepPinned"><span><b>With Chrome's vertical tabs: a closed pinned tab reopens asleep</b><small>Arcadia's sidebar keeps a closed pinned tab in its list without this. Chrome's strip cannot, so the tab is reopened in the background once to get its icon, then put to sleep.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="searchHistory"><span><b>Command bar looks in history and bookmarks</b><small>Read from Chrome on this computer as you type. Nothing is copied or kept.</small></span></label>

@@ -1,7 +1,7 @@
 // The spaces menu. Chrome's own tab strip is the sidebar; this is where spaces are
 // switched, created and edited.
 
-import { COLORS, ICON, tint, send } from '../lib/shared.js';
+import { COLORS, ICON, tint, send, spaceName } from '../lib/shared.js';
 import { spaceForm } from '../lib/space-form.js';
 
 const $ = (id) => document.getElementById(id);
@@ -43,7 +43,7 @@ function render() {
       emoji.textContent = sp.emoji;
       const name = document.createElement('span');
       name.className = 'name';
-      name.textContent = sp.name;
+      name.textContent = spaceName(sp);
       const count = document.createElement('span');
       count.className = 'count';
       const n = view.counts?.[sp.id] || 0;
@@ -53,8 +53,8 @@ function render() {
       edit.type = 'button';
       edit.className = 'edit';
       edit.dataset.edit = sp.id;
-      edit.title = `Edit ${sp.name}`;
-      edit.setAttribute('aria-label', `Edit ${sp.name}`);
+      edit.title = `Edit ${spaceName(sp)}`;
+      edit.setAttribute('aria-label', `Edit ${spaceName(sp)}`);
       edit.innerHTML = ICON.edit;
       li.append(go, edit);
       return li;

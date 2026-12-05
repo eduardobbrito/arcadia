@@ -1,7 +1,7 @@
 // bar.html: the command bar as an in-page overlay (inside an iframe), a full tab, or a mini window.
 
 import { mountBar } from './bar.js';
-import { tint } from '../lib/shared.js';
+import { tint, spaceLabel } from '../lib/shared.js';
 
 const params = new URLSearchParams(location.search);
 const embedded = window.top !== window;
@@ -32,7 +32,7 @@ const bar = mountBar(document.getElementById('root'), {
     if (embedded || !r.space) return;
     tint(document.body, r.space.color);
     const label = document.getElementById('ab-space');
-    label.textContent = mode === 'mini' ? 'Mini window' : `${r.space.emoji} ${r.space.name}`;
+    label.textContent = mode === 'mini' ? 'Mini window' : spaceLabel(r.space);
     label.hidden = false;
   },
 });

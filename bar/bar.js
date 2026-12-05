@@ -1,6 +1,6 @@
 // The command bar widget. bar.html mounts it as a page; the sidebar mounts it inline.
 
-import { ICON, iconFor, cachedIcon, send, tint } from '../lib/shared.js';
+import { ICON, iconFor, cachedIcon, send, tint, spaceLabel } from '../lib/shared.js';
 
 const GLOBE = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#8a8f98" stroke-width="1.4"><circle cx="8" cy="8" r="5.500"/><path d="M2.500 8h11M8 2.500c2 1.700 2 9.300 0 11M8 2.500c-2 1.700-2 9.300 0 11"/></svg>',
@@ -158,7 +158,7 @@ export function mountBar(root, { mode = 'new', windowId = null, token = null, co
       return;
     }
     tint(root, r.space?.color);
-    const name = r.space ? `${r.space.emoji} ${r.space.name}` : '';
+    const name = r.space ? spaceLabel(r.space) : '';
     where.textContent =
       mode === 'current' ? 'Replaces this page' : mode === 'mini' ? 'Opens in this mini window' : r.multi && name ? `Opens in ${name}` : 'Opens in a new tab';
     if (mode === 'current' && r.currentUrl) {

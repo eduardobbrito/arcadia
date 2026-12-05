@@ -2,7 +2,7 @@
 // this panel is for people who turn it on in settings. It renders the view the
 // service worker computes for this window and sends every change back to it.
 
-import { ICON, hostOf, iconFor, cachedIcon, tint, send } from '../lib/shared.js';
+import { COLORS, ICON, hostOf, iconFor, cachedIcon, tint, send, spaceName, spaceLabel } from '../lib/shared.js';
 import { spaceForm } from '../lib/space-form.js';
 import { mountBar } from '../bar/bar.js';
 
@@ -176,16 +176,18 @@ function render() {
   for (const id of ['back', 'forward', 'reload', 'copy']) $(id).disabled = !cur;
 
   syncList($('favs'), view.favorites, (f) => f.id, makeTile, paintTile);
+  // A space without an icon (a group made in Chrome, say) shows its colour instead.
   $('space-emoji').textContent = sp.emoji;
-  $('space-name').textContent = sp.name;
+  $('space-emoji').classList.toggle('swatch', !sp.emoji);
+  $('space-name').textContent = spaceName(sp);
 
   syncList($('pinned'), view.pinned, (p) => `p${p.id}`, makeRow, (li, p) => paintRow(li, { kind: 'item', ...p }));
   syncList($('today'), view.today, (t) => `t${t.id}`, makeRow, (li, t) => paintRow(li, { kind: 'tab', tab: t, title: t.title, url: t.url }));
 
   $('empty').hidden = view.today.length > 0;
   $('empty').textContent = view.pinned.length
-    ? `No other tabs open in ${sp.name}.`
-    : `Nothing open in ${sp.name} yet. Press ${isMac ? '⌘T' : 'Ctrl+T'} to start, or drag a tab above the line to pin it.`;
+    ? `No other tabs open in ${spaceName(sp)}.`
+    : `Nothing open in ${spaceName(sp)} yet. Press ${isMac ? '⌘T' : 'Ctrl+T'} to start, or drag a tab above the line to pin it.`;
   $('clear').hidden = view.today.filter((t) => !t.active && !t.audible).length === 0;
 
   const many = view.spaces.length > 1;
@@ -202,8 +204,12 @@ function render() {
     (b, s) => {
       b.dataset.id = s.id;
       b.textContent = s.emoji;
-      b.title = s.name;
-      b.setAttribute('aria-label', s.name);
+      b.classList.toggle('swatch', !s.emoji);
+      const k = COLORS[s.color] || COLORS.blue;
+      b.style.setProperty('--sh', k.h);
+      b.style.setProperty('--sc', Math.max(k.c, 0.02));
+      b.title = spaceName(s);
+      b.setAttribute('aria-label', spaceName(s));
       b.setAttribute('aria-selected', s.id === sp.id ? 'true' : 'false');
     },
   );
@@ -242,8 +248,9 @@ function activate(info) {
   else send('item:open', { windowId: WIN, id: info.id });
 }
 
+// The service worker decides: a space's last tab becomes its start page instead of closing.
 function closeTab(info) {
-  if (info.tabId != null) chrome.tabs.remove(info.tabId).catch(() => {});
+  if (info.tabId != null) send('tab:close', { tabId: info.tabId });
 }
 
 $('app').addEventListener('click', (e) => {
@@ -556,7 +563,7 @@ document.addEventListener('contextmenu', (e) => {
   const dot = e.target.closest('.dot');
   if (dot) {
     const sp = view.spaces.find((s) => s.id === dot.dataset.id);
-    return openMenu(e.clientX, e.clientY, [{ label: `Edit ${sp.name}…`, run: () => spaceSheet(sp) }]);
+    return openMenu(e.clientX, e.clientY, [{ label: `Edit ${spaceName(sp)}…`, run: () => spaceSheet(sp) }]);
   }
   const info = infoOf(e.target);
   if (!info) return;
@@ -568,13 +575,13 @@ document.addEventListener('contextmenu', (e) => {
 
   if (info.zone === 'today') {
     items.push(
-      { label: `Pin to ${sp.name}`, run: () => place({ zone: 'pinned' }) },
+      { label: `Pin to ${spaceName(sp)}`, run: () => place({ zone: 'pinned' }) },
       { label: 'Keep pinned in every space', run: () => place({ zone: 'favs' }) },
       '-',
       { label: 'Copy link', run: () => copyText(info.url) },
       { label: 'Duplicate', run: () => chrome.tabs.duplicate(info.tabId) },
       { label: 'Open in mini window', run: () => send('tab:pop', { tabId: info.tabId }) },
-      ...others.map((s) => ({ label: `Move to ${s.emoji} ${s.name}`, run: () => send('tab:toSpace', { windowId: WIN, tabId: info.tabId, spaceId: s.id }) })),
+      ...others.map((s) => ({ label: `Move to ${spaceLabel(s)}`, run: () => send('tab:toSpace', { windowId: WIN, tabId: info.tabId, spaceId: s.id }) })),
       '-',
       { label: 'Close', run: () => closeTab(info) },
       view.today.length > 1 && { label: 'Close other tabs', run: () => send('tab:closeOthers', { windowId: WIN, tabId: info.tabId }) },
@@ -589,8 +596,8 @@ document.addEventListener('contextmenu', (e) => {
       entry?.moved && { label: 'Pin this page instead', run: () => send('item:seturl', { windowId: WIN, id: info.id }) },
       '-',
       info.zone === 'pinned' && { label: 'Keep pinned in every space', run: () => place({ zone: 'favs' }) },
-      info.zone === 'favs' && { label: `Pin to ${sp.name} only`, run: () => place({ zone: 'pinned' }) },
-      ...(info.zone === 'pinned' ? others.map((s) => ({ label: `Move to ${s.emoji} ${s.name}`, run: () => place({ zone: 'pinned', spaceId: s.id }) })) : []),
+      info.zone === 'favs' && { label: `Pin to ${spaceName(sp)} only`, run: () => place({ zone: 'pinned' }) },
+      ...(info.zone === 'pinned' ? others.map((s) => ({ label: `Move to ${spaceLabel(s)}`, run: () => place({ zone: 'pinned', spaceId: s.id }) })) : []),
       { label: 'Unpin', run: () => (live ? place({ zone: 'today' }) : send('item:remove', { windowId: WIN, id: info.id })) },
       live && '-',
       live && { label: 'Close tab', run: () => closeTab(info) },

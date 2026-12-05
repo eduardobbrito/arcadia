@@ -88,10 +88,21 @@ space.
 **Closed groups are out of reach.** Chrome gives extensions no way to list or
 reopen a closed group, its name or its tabs. A space therefore shows only while
 its group is open. Chrome's **Continue where you left off** keeps groups open
-across restarts. A group still closes if you close it yourself, close its
-last tab with ⌘W, or close its window on its own; reopen its chip once and the
-space comes back with its icon and pinned tabs. Closing a space's last tab
-from Arcadia's sidebar keeps the space: the tab becomes its start page.
+across restarts. Two of Chrome's own actions still take a group away:
+
+- **Close group** (right-click the group's label, or ⌥⇧W) closes it but keeps
+  it saved as a chip in the bookmarks bar. Click the chip and the space comes
+  back with its icon and pinned tabs. Closing a window on its own, rather than
+  quitting, likely does the same to its groups.
+- **⌘W on a group's last tab** makes Chrome ask "Close tab and delete group?".
+  Delete group removes it for good, chip included; Cancel leaves everything
+  as it was. Leave "Don't ask again" unticked, or ⌘W will delete without
+  asking.
+
+Closing a space's last tab with the × in Arcadia's sidebar avoids both: the tab
+becomes the space's start page and the group stays. If a group was deleted,
+making a new group with the same name brings back the space's icon and pinned
+tabs.
 
 **Spaces belong to a window.** Tab groups live in one window, so each window
 has its own spaces. The first space's tabs always show in Chrome's own strip,

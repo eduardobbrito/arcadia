@@ -16,7 +16,7 @@ const { settings = {} } = await chrome.storage.local.get('settings');
 for (const el of document.querySelectorAll('[data-key]')) {
   const key = el.dataset.key;
   if (el.type === 'checkbox') el.checked = !!settings[key];
-  else el.value = String(settings[key] ?? '');
+  else if (settings[key] != null) el.value = String(settings[key]); // otherwise the page's own default shows
   el.addEventListener('change', () => {
     const value = el.type === 'checkbox' ? el.checked : el.dataset.kind === 'text' ? el.value : Number(el.value);
     // The new tab page reads this before it can ask the service worker (bar/newtab.js).

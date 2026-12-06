@@ -33,6 +33,7 @@ const DEFAULT_SETTINGS = {
   sidebar: 'arcadia', // 'arcadia': Arcadia's sidebar in Chrome's side panel; 'chrome': Chrome's vertical tabs
   keepPinned: true, // with Chrome's vertical tabs: a closed pinned tab reopens asleep
   panelNav: false, // back/forward/address row at the top of Arcadia's sidebar
+  panelColor: 'chrome', // Arcadia's sidebar: 'chrome' takes Chrome's own side panel colour; 'space' is washed in the space's colour
   archiveAfterHours: 0, // 0 = never
   miniWidth: 980,
   miniHeight: 700,
@@ -88,7 +89,9 @@ const ready = (async () => {
     S.pinned = {};
     migrated = true;
   }
-  if (fresh || migrated || !l.settings) await chrome.storage.local.set({ spaces: S.spaces, settings: S.settings, favorites: S.favorites, pinned: S.pinned });
+  // Settings added in a newer version are stored with their defaults, so the settings page shows them.
+  const missing = Object.keys(DEFAULT_SETTINGS).some((k) => !(k in (l.settings || {})));
+  if (fresh || migrated || missing) await chrome.storage.local.set({ spaces: S.spaces, settings: S.settings, favorites: S.favorites, pinned: S.pinned });
   const s = await chrome.storage.session.get('T');
   T = s.T || {
     boot: Date.now(),
@@ -1566,6 +1569,7 @@ async function route(m, sender) {
       }
       if ('sidebar' in patch && !['arcadia', 'chrome'].includes(patch.sidebar)) delete patch.sidebar;
       if ('newTabStyle' in patch && !['tab', 'overlay'].includes(patch.newTabStyle)) delete patch.newTabStyle;
+      if ('panelColor' in patch && !['chrome', 'space'].includes(patch.panelColor)) delete patch.panelColor;
       Object.assign(S.settings, patch);
       await saveS('settings');
       syncAlarm();

@@ -1,4 +1,23 @@
-/* Arcadia's own optional panel. Colour tokens live in lib/theme.css. */
+/* Arcadia's sidebar. Colour tokens live in lib/theme.css. */
+
+/* Blend with Chrome (the default): Chrome draws its side panel around this page, with
+   its title row, in the toolbar's colour: white, or a dark grey in dark mode. The page
+   takes the same colour, so the two read as one surface. Chrome tells extensions
+   nothing about its colours, so these are its default theme's. */
+:root[data-surface="chrome"] {
+  --bg: #fff;
+  --bg-2: #fff;
+  --tile: oklch(96% calc(var(--c) * 0.14) var(--h));
+  --card: oklch(94.5% calc(var(--c) * 0.3) var(--h));
+  --card-edge: 0 0 0 0 transparent;
+}
+:root[data-surface="chrome"][data-theme="dark"] {
+  --bg: #3c3c3c;
+  --bg-2: #3c3c3c;
+  --tile: oklch(100% 0 0 / 0.07);
+  --card: oklch(100% 0 0 / 0.13);
+  --card-edge: 0 0 0 0 transparent;
+}
 
 * { box-sizing: border-box; }
 
@@ -62,7 +81,7 @@ button { font: inherit; color: inherit; cursor: default; }
 .addr span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .addr .ghost { color: var(--muted); }
 
-/* ---- favorites ---- */
+/* ---- pinned tabs: a row of tiles, the same in every space ---- */
 
 .favs {
   list-style: none;
@@ -86,6 +105,23 @@ button { font: inherit; color: inherit; cursor: default; }
 .tile.active { background: var(--card); box-shadow: var(--card-edge), inset 0 0 0 1.5px var(--accent); }
 .tile img { width: 20px; height: 20px; border-radius: 5px; pointer-events: none; }
 .tile.asleep img { opacity: 0.72; filter: saturate(0.7); }
+.tile .back {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 18px;
+  height: 18px;
+  display: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--float);
+  box-shadow: var(--float-edge);
+  color: var(--ink);
+}
+.tile .back svg { width: 11px; height: 11px; }
+.tile.moved:hover .back, .tile.moved:focus-visible .back { display: grid; }
 .tile.audible::after {
   content: "";
   position: absolute;
@@ -114,6 +150,9 @@ button { font: inherit; color: inherit; cursor: default; }
   letter-spacing: -0.005em;
 }
 .space:hover { background: var(--hover); }
+/* With nothing pinned yet, a tab dragged onto the space's name is pinned. */
+.space.over { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--hover); }
+.space.over::after { content: "Pin in every space"; margin-left: 4px; color: var(--muted); font: 400 12px/1 system-ui, sans-serif; }
 #space-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- lists ---- */
@@ -147,20 +186,6 @@ button { font: inherit; color: inherit; cursor: default; }
 .row.asleep img { opacity: 0.75; }
 .row.loading img { animation: breathe 1s ease-in-out infinite alternate; }
 
-.row input.rename {
-  flex: 1;
-  min-width: 0;
-  height: 24px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--float);
-  color: var(--ink);
-  font: inherit;
-  outline: 2px solid var(--accent);
-  user-select: text;
-}
-
 .row button {
   flex: none;
   width: 22px;
@@ -176,8 +201,6 @@ button { font: inherit; color: inherit; cursor: default; }
 .row:hover .x, .row:focus-visible .x { display: grid; }
 .row.asleep .x { display: none; }
 .row.audible .aud, .row.muted .aud { display: grid; }
-.row .back { width: auto; padding: 0 6px; font-size: 11.5px; }
-.row.moved:hover .back { display: grid; }
 
 .dragging { opacity: 0.4; }
 

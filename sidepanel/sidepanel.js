@@ -26,6 +26,16 @@ const applyTheme = () => (document.documentElement.dataset.theme = scheme.matche
 scheme.addEventListener('change', applyTheme);
 applyTheme();
 
+// Blend with Chrome's side panel, or wash the sidebar in the space's colour. Remembered
+// here so early.js can paint the right one before the next opening has any data.
+function applySurface(surface) {
+  if (document.documentElement.dataset.surface === surface) return;
+  document.documentElement.dataset.surface = surface;
+  try {
+    localStorage.setItem('arcadia:surface', surface);
+  } catch {}
+}
+
 $('back').innerHTML = ICON.back;
 $('forward').innerHTML = ICON.forward;
 $('reload').innerHTML = ICON.reload;
@@ -115,13 +125,12 @@ function makeRow() {
   li.className = 'row';
   li.draggable = true;
   li.tabIndex = 0;
-  li.innerHTML = `<img alt=""><span class="title"></span><button class="back" tabindex="-1" title="Go back to the pinned page">Back</button><button class="aud" tabindex="-1"></button><button class="x" tabindex="-1" title="Close tab" aria-label="Close tab">${ICON.x}</button>`;
+  li.innerHTML = `<img alt=""><span class="title"></span><button class="aud" tabindex="-1"></button><button class="x" tabindex="-1" title="Close tab" aria-label="Close tab">${ICON.x}</button>`;
   return li;
 }
 
-function paintRow(li, { kind, id, tab, title, url, moved }) {
+function paintRow(li, { kind, tab, title, url }) {
   li.dataset.kind = kind;
-  li.dataset.id = id ?? '';
   li.dataset.tab = tab?.id ?? '';
   li.dataset.url = tab?.url || url || '';
   li.classList.toggle('active', !!tab?.active);
@@ -129,7 +138,6 @@ function paintRow(li, { kind, id, tab, title, url, moved }) {
   li.classList.toggle('audible', !!tab?.audible && !tab?.muted);
   li.classList.toggle('muted', !!tab?.muted);
   li.classList.toggle('loading', !!tab?.loading);
-  li.classList.toggle('moved', !!moved);
   setIcon(li.querySelector('img'), tab?.url || url, tab?.favIconUrl);
   const label = title || hostOf(tab?.url || url) || 'New tab';
   const t = li.querySelector('.title');
@@ -144,12 +152,14 @@ function paintRow(li, { kind, id, tab, title, url, moved }) {
   }
 }
 
+// Pinned tabs are tiles in a row at the top, the same in every space. A pinned tab that
+// wandered off to another page shows a Back button on hover.
 function makeTile() {
   const li = document.createElement('li');
   li.className = 'tile';
   li.draggable = true;
   li.tabIndex = 0;
-  li.innerHTML = '<img alt="">';
+  li.innerHTML = `<img alt=""><button class="back" tabindex="-1" title="Go back to the pinned page" aria-label="Go back to the pinned page">${ICON.back}</button>`;
   return li;
 }
 
@@ -161,14 +171,17 @@ function paintTile(li, f) {
   li.classList.toggle('active', !!f.tab?.active);
   li.classList.toggle('asleep', !f.tab || (f.tab.discarded && !f.tab.active));
   li.classList.toggle('audible', !!f.tab?.audible && !f.tab?.muted);
-  setIcon(li.querySelector('img'), f.url, f.tab?.favIconUrl);
-  li.title = `${f.title}\n${f.url}`;
-  li.setAttribute('aria-label', f.title);
+  li.classList.toggle('moved', !!f.moved);
+  setIcon(li.querySelector('img'), f.tab?.url || f.url, f.tab?.favIconUrl);
+  const label = f.title || hostOf(f.url);
+  li.title = f.moved ? `${label}\n${f.tab?.url}\nPinned as ${f.url}` : `${label}\n${f.url}`;
+  li.setAttribute('aria-label', label);
 }
 
 function render() {
   const sp = view.spaces.find((s) => s.id === view.activeSpaceId) || view.spaces[0];
   tint(document.documentElement, sp.color);
+  applySurface(view.settings.panelColor === 'space' ? 'space' : 'chrome');
 
   $('top').hidden = !view.settings.panelNav;
   const cur = view.current;
@@ -177,19 +190,18 @@ function render() {
   $('host').classList.toggle('ghost', !host);
   for (const id of ['back', 'forward', 'reload', 'copy']) $(id).disabled = !cur;
 
-  syncList($('favs'), view.favorites, (f) => f.id, makeTile, paintTile);
+  syncList($('favs'), view.pinned, (f) => f.id, makeTile, paintTile);
   // A space without an icon (a group made in Chrome, say) shows its colour instead.
   $('space-emoji').textContent = sp.emoji;
   $('space-emoji').classList.toggle('swatch', !sp.emoji);
   $('space-name').textContent = spaceName(sp);
 
-  syncList($('pinned'), view.pinned, (p) => `p${p.id}`, makeRow, (li, p) => paintRow(li, { kind: 'item', ...p }));
   syncList($('today'), view.today, (t) => `t${t.id}`, makeRow, (li, t) => paintRow(li, { kind: 'tab', tab: t, title: t.title, url: t.url }));
 
   $('empty').hidden = view.today.length > 0;
   $('empty').textContent = view.pinned.length
     ? `Nothing open in ${spaceName(sp)} yet. Press ${isMac ? '⌘T' : 'Ctrl+T'} to open something here.`
-    : `Nothing open in ${spaceName(sp)} yet. Press ${isMac ? '⌘T' : 'Ctrl+T'} to start, or drag a tab above the line to pin it in every space.`;
+    : `Nothing open in ${spaceName(sp)} yet. Press ${isMac ? '⌘T' : 'Ctrl+T'} to start, or drag a tab to the top to pin it in every space.`;
   $('clear').hidden = view.today.filter((t) => !t.active && !t.audible).length === 0;
 
   const many = view.spaces.length > 1;
@@ -233,7 +245,7 @@ function render() {
 function infoOf(el) {
   const node = el?.closest?.('.row, .tile');
   if (!node || !node.dataset.kind) return null;
-  const zone = node.closest('#favs') ? 'favs' : node.closest('#pinned') ? 'pinned' : node.closest('#today') ? 'today' : null;
+  const zone = node.closest('#favs') ? 'favs' : node.closest('#today') ? 'today' : null;
   if (!zone) return null;
   return {
     el: node,
@@ -275,11 +287,6 @@ $('app').addEventListener('auxclick', (e) => {
   }
 });
 
-$('app').addEventListener('dblclick', (e) => {
-  const info = infoOf(e.target);
-  if (info?.zone === 'pinned' && !e.target.closest('button')) rename(info);
-});
-
 $('app').addEventListener('keydown', (e) => {
   const info = infoOf(e.target);
   if (!info || e.target !== info.el) return;
@@ -289,39 +296,13 @@ $('app').addEventListener('keydown', (e) => {
   } else if (e.key === 'Backspace' || e.key === 'Delete') {
     e.preventDefault();
     closeTab(info);
-  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+  } else if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    if (info.zone !== 'favs' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
     e.preventDefault();
     const all = [...document.querySelectorAll('#app .tile, #app .row')];
-    all[all.indexOf(info.el) + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
+    all[all.indexOf(info.el) + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1)]?.focus();
   }
 });
-
-function rename(info) {
-  const title = info.el.querySelector('.title');
-  if (!title) return;
-  const input = document.createElement('input');
-  input.className = 'rename';
-  input.value = title.textContent;
-  input.setAttribute('aria-label', 'Tab name');
-  title.replaceWith(input);
-  info.el.draggable = false;
-  input.focus();
-  input.select();
-  let done = false;
-  const finish = (save) => {
-    if (done) return;
-    done = true;
-    input.replaceWith(title);
-    info.el.draggable = true;
-    if (save) send('item:rename', { id: info.id, title: input.value });
-  };
-  input.addEventListener('keydown', (e) => {
-    e.stopPropagation();
-    if (e.key === 'Enter') finish(true);
-    if (e.key === 'Escape') finish(false);
-  });
-  input.addEventListener('blur', () => finish(true));
-}
 
 // ---------------------------------------------------------------- header and footer
 
@@ -416,8 +397,11 @@ function dropTarget(e) {
   const dot = t.closest('.dot');
   if (dot) return { zone: 'space', spaceId: dot.dataset.id, el: dot };
 
-  if (t.closest('#favs, #top')) {
+  // The top of the sidebar, down to the space's name, pins: the row of tiles.
+  if (t.closest('#favs, #top, #space')) {
     const tiles = [...$('favs').children].filter((c) => c !== drag.el);
+    // No tiles yet: the space's name lights up to say a drop here pins the tab.
+    if (!tiles.length) return { zone: 'favs', index: 0, el: $('space') };
     let index = tiles.length;
     for (let i = 0; i < tiles.length; i++) {
       const r = tiles[i].getBoundingClientRect();
@@ -427,23 +411,17 @@ function dropTarget(e) {
       }
     }
     const at = tiles[index] || null;
-    const last = tiles[tiles.length - 1];
-    const box = at ? at.getBoundingClientRect() : last?.getBoundingClientRect();
-    const mark = box
-      ? { left: (at ? box.left : box.right) - 1 + (at ? -3 : 3), top: box.top + 4, width: 2, height: box.height - 8 }
-      : (() => {
-          const r = $('top').getBoundingClientRect();
-          return { left: r.left, top: r.bottom + 3, width: r.width, height: 2 };
-        })();
-    return { zone: 'favs', index, mark };
+    const box = (at || tiles[tiles.length - 1]).getBoundingClientRect();
+    return { zone: 'favs', index, mark: { left: (at ? box.left - 4 : box.right + 2), top: box.top + 4, width: 2, height: box.height - 8 } };
   }
 
-  const inPinned = t.closest('#pinned, #rule, #space');
-  if (inPinned || t.closest('#scroll')) {
-    const list = inPinned ? $('pinned') : $('today');
+  if (t.closest('#scroll')) {
+    const list = $('today');
     const rows = [...list.children].filter((c) => c !== drag.el);
     let index = rows.length;
-    if (!t.closest('#rule') && !t.closest('#space')) {
+    // The New tab line is the top of the list.
+    if (t.closest('#rule')) index = 0;
+    else {
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i].getBoundingClientRect();
         if (e.clientY < r.top + r.height / 2) {
@@ -451,24 +429,19 @@ function dropTarget(e) {
           break;
         }
       }
-    } else if (t.closest('#space')) index = 0;
+    }
     const at = rows[index] || null;
     const last = rows[rows.length - 1];
     const lr = list.getBoundingClientRect();
-    const y = at ? at.getBoundingClientRect().top - 2 : last ? last.getBoundingClientRect().bottom + 1 : inPinned ? $('rule').getBoundingClientRect().top - 2 : lr.top;
-    return {
-      zone: inPinned ? 'pinned' : 'today',
-      index,
-      beforeTabId: at ? Number(at.dataset.tab) : null,
-      mark: { left: lr.left + 4, top: y, width: lr.width - 8, height: 2 },
-    };
+    const y = at ? at.getBoundingClientRect().top - 2 : last ? last.getBoundingClientRect().bottom + 1 : lr.top;
+    return { zone: 'today', index, beforeTabId: at ? Number(at.dataset.tab) : null, mark: { left: lr.left + 4, top: y, width: lr.width - 8, height: 2 } };
   }
   return null;
 }
 
 function clearDropMarks() {
   line.hidden = true;
-  document.querySelectorAll('.dot.over').forEach((d) => d.classList.remove('over'));
+  document.querySelectorAll('.over').forEach((d) => d.classList.remove('over'));
 }
 
 document.addEventListener('dragstart', (e) => {
@@ -489,7 +462,7 @@ document.addEventListener('dragover', (e) => {
   if (!target) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
-  if (target.zone === 'space') target.el.classList.add('over');
+  if (target.el) target.el.classList.add('over');
   else {
     Object.assign(line.style, {
       left: `${target.mark.left}px`,
@@ -586,7 +559,7 @@ document.addEventListener('contextmenu', (e) => {
 
   if (info.zone === 'today') {
     items.push(
-      { label: 'Pin', run: () => place({ zone: 'pinned' }) },
+      { label: 'Pin', run: () => place({ zone: 'favs' }) },
       '-',
       { label: 'Copy link', run: () => copyText(info.url) },
       { label: 'Duplicate', run: () => chrome.tabs.duplicate(info.tabId) },
@@ -597,10 +570,9 @@ document.addEventListener('contextmenu', (e) => {
       view.today.length > 1 && { label: 'Close other tabs', run: () => send('tab:closeOthers', { windowId: WIN, tabId: info.tabId }) },
     );
   } else {
-    const entry = (info.zone === 'favs' ? view.favorites : view.pinned).find((x) => x.id === info.id);
+    const entry = view.pinned.find((x) => x.id === info.id);
     items.push(
       !live && { label: 'Open', run: () => activate(info) },
-      info.zone === 'pinned' && { label: 'Rename…', run: () => rename(info) },
       { label: 'Copy link', run: () => copyText(entry?.url || info.url) },
       entry?.moved && { label: 'Go back to the pinned page', run: () => send('item:reset', { windowId: WIN, id: info.id }) },
       entry?.moved && { label: 'Pin this page instead', run: () => send('item:seturl', { windowId: WIN, id: info.id }) },

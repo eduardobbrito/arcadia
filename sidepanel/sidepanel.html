@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arcadia</title>
+<script src="early.js"></script>
 <link rel="stylesheet" href="../lib/theme.css">
 <link rel="stylesheet" href="../lib/space-form.css">
 <link rel="stylesheet" href="../bar/bar.css">
@@ -19,14 +20,13 @@
     <button class="icon" id="copy" title="Copy link" aria-label="Copy link"></button>
   </header>
 
-  <ul class="favs" id="favs" aria-label="Pinned in every space"></ul>
+  <ul class="favs" id="favs" aria-label="Pinned tabs, in every space"></ul>
 
   <button class="space" id="space" title="Edit this space">
     <span id="space-emoji"></span><span id="space-name"></span>
   </button>
 
   <div class="scroll" id="scroll">
-    <ul class="rows" id="pinned" aria-label="Pinned tabs"></ul>
     <div class="rule" id="rule">
       <button class="newtab" id="newtab"><span class="plus"></span><span>New tab</span><kbd id="newtab-key"></kbd></button>
       <button class="clear" id="clear" title="Close tabs you are not using. The current tab and tabs playing sound stay open.">Clear</button>

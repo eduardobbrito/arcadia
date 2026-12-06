@@ -16,8 +16,11 @@ network access.
    Arcadia card. Your spaces and pinned tabs are kept.
 4. Click the Arcadia icon in the toolbar to open the sidebar, and set *Side
    panel position* to **left** in `chrome://settings/appearance`.
-5. **Turn off Chrome's vertical tabs** so there is one sidebar: right-click
-   Chrome's tab strip and choose **Show Tabs Horizontally**.
+5. **Make room for one sidebar.** For the most room, turn on Chrome's
+   vertical tabs (right-click the tab strip) and collapse them with the button
+   at their top: a thin column of icons stays beside Arcadia, and the tab strip
+   along the top is gone. Or right-click the strip and choose **Show Tabs
+   Horizontally** to keep it along the top instead.
 6. **Keep your spaces across restarts:** in `chrome://settings/onStartup`,
    choose **Continue where you left off**. Chrome then reopens every tab group
    that was open when you quit, and each comes back as a space.
@@ -29,24 +32,34 @@ Repeat in each Chrome profile where you want it.
 
 ### Why step 5 is needed
 
-Chrome does not let an extension draw inside its vertical tab strip, restyle
-it, or hide it. The only sidebar an extension can render is Chrome's side
-panel, so that is where Arcadia's sidebar lives. With Chrome's vertical tabs
-also on you would see two sidebars.
+Chrome does not let an extension draw inside its tab strip, restyle it, or
+hide it, whether the strip runs along the top or down the side. The only
+sidebar an extension can render is Chrome's side panel, so that is where
+Arcadia's sidebar lives. Chrome's vertical tabs, collapsed, shrink to a column
+of icons and take the tab strip off the top, which leaves the most room; they
+show the same tabs and groups as Arcadia, since Arcadia works through Chrome's
+own.
 
-Chrome's horizontal tab strip stays along the top; it cannot be removed either.
-In full screen it hides if you turn off *View › Always Show Toolbar in Full
-Screen*; then switch on *Back, forward and address in the sidebar* in Arcadia's
-settings.
+Chrome also draws a title row above the side panel (the extension's name and
+icon, a pin and a close button) and a margin around it. An extension cannot
+hide them, change what the row says, recolour them, or draw over them: the
+sidebar is a page Chrome places inside that frame, and anything it draws past
+its edges is cut off. With *Sidebar colour* set to *Blend with Chrome* (the
+default), Arcadia takes the colour Chrome paints the row and margin, so the
+three read as one column.
+
+In full screen the toolbar hides if you turn off *View › Always Show Toolbar
+in Full Screen*; then switch on *Back, forward and address in the sidebar* in
+Arcadia's settings.
 
 ## What it does
 
 | | |
 |---|---|
-| **Sidebar** | In Chrome's side panel, washed in the current space's colour: your pinned tabs, then the space's open tabs. Drag to reorder, pin or unpin; right-click for more. |
+| **Sidebar** | In Chrome's side panel, in the colour Chrome paints around it so the two read as one (or washed in the current space's colour, in settings): your pinned tabs as a row of tiles, then the space's name and its open tabs. Drag to reorder, pin or unpin; right-click for more. |
 | **Every tab group is a space** | Each tab group in the window is a space, in tab-strip order, with the group's name and colour. Tabs in no group are your first space. Switch with a two-finger swipe across the sidebar, the icons at the bottom, a shortcut, the command bar, or by clicking a tab or group in Chrome's own strip. |
 | **New tabs land in the current space** | Any tab you open joins the space you are in. |
-| **Pinned tabs** | Chrome's own pinned tabs, the same in every space. Pin a tab in Chrome or drag it above the line in the sidebar. Closing a pinned tab only puts it to sleep; it stays in the list and wakes on click. If it wanders off, hover for **Back**. |
+| **Pinned tabs** | Chrome's own pinned tabs, the same in every space, as a row of icon tiles at the top of the sidebar. Pin a tab in Chrome, or drag it to the top of the sidebar. Closing a pinned tab only puts it to sleep; its tile stays and wakes on click. If it wanders off to another page, hover its tile for the **Back** arrow. Middle-click closes. |
 | **Command bar on ⌘T** | The new tab is Arcadia's command bar, ready to type in: an address, a search, the name of an open tab, a pinned tab, or a command. ⌘↩ opens in a background tab. It also does sums. In settings it can float over the page you were on instead. |
 | **⇧⌘C copies the link** | With tracking parameters removed, and a small confirmation. |
 | **Mini window** | A small window with one page and no tab strip. Shift-click a link, right-click › *Open link in mini window*, or press the shortcut. ⌘O inside it moves the page to your main window. |
@@ -155,7 +168,7 @@ nothing for a few in a row, as they do when the momentum fades or your fingers
 rest on the trackpad. A swipe back the other way counts at once.
 
 **The side panel has a minimum width** set by Chrome, wider than Arc's sidebar,
-and Chrome adds a small title row above it.
+and Chrome adds its title row above it (see *Why step 5 is needed*).
 
 **Links from other apps** can open in a mini window (off by default). Chrome
 does not say where a tab came from, so this is a guess based on window focus.
@@ -176,7 +189,9 @@ show Arcadia's design or take the swipe gesture.
   your spaces (name, colour, icon), the tabs you pin (title and address at the
   moment you pinned them), your settings, and which space was last open. That
   is all. Arcadia keeps no list of the tabs in a space; Chrome's own tab groups
-  hold those.
+  hold those. Arcadia's own pages also keep a copy of three display choices
+  (the sidebar colour, the new tab style, the last space's colour) in their
+  page storage, so they paint right before anything else loads.
 - **In memory only** until Chrome quits: which tab belongs to which pinned
   entry, by numeric id. No addresses.
 - **History and bookmarks** are read locally while you type in the command bar.

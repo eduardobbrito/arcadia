@@ -1,6 +1,6 @@
 /* Arcadia's sidebar. Colour tokens live in lib/theme.css. */
 
-/* Blend with Chrome (the default): Chrome draws its side panel around this page, with
+/* Blend with Chrome: Chrome draws its side panel around this page, with
    its title row, in the toolbar's colour: white, or a dark grey in dark mode. The page
    takes the same colour, so the two read as one surface. Chrome tells extensions
    nothing about its colours, so these are its default theme's. */

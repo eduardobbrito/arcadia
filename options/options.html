@@ -43,7 +43,7 @@
         <strong>Want separate logins?</strong> Chrome only separates cookies between Chrome profiles. Add Arcadia to each profile; each one gets its own sidebar and spaces.
       </li>
     </ol>
-    <p class="tip">Chrome draws the title row above the sidebar (Arcadia's name and icon, pin and close) and the margin around it; no extension can hide or change them. “Sidebar colour: Blend with Chrome” below gives the sidebar the same colour, so they read as one. In full screen the toolbar hides if you turn off View › Always Show Toolbar in Full Screen; then switch on “Back, forward and address in the sidebar” below.</p>
+    <p class="tip">Chrome draws the title row above the sidebar (Arcadia's name and icon, pin and close) and the margin around it; no extension can hide or change them. To make them read as one with the sidebar, set “Sidebar colour” below to “Blend with Chrome”. In full screen the toolbar hides if you turn off View › Always Show Toolbar in Full Screen; then switch on “Back, forward and address in the sidebar” below.</p>
   </section>
 
   <section>
@@ -77,10 +77,10 @@
         <option value="chrome">Chrome's vertical tabs</option>
       </select>
     </label>
-    <label class="opt select"><span><b>Sidebar colour</b><small>Blend with Chrome takes the colour Chrome draws around its side panel (white, or grey in dark mode), so Arcadia looks like part of Chrome. Space colour washes the sidebar in the current space's colour, as Arc did.</small></span>
+    <label class="opt select"><span><b>Sidebar colour</b><small>Space colour washes the sidebar in the current space's colour, as Arc did. Blend with Chrome takes the colour Chrome draws around its side panel and title row (white, or grey in dark mode), so the sidebar looks like part of Chrome.</small></span>
       <select data-key="panelColor" data-kind="text">
-        <option value="chrome">Blend with Chrome</option>
         <option value="space">Space colour</option>
+        <option value="chrome">Blend with Chrome</option>
       </select>
     </label>
     <label class="opt"><input type="checkbox" data-key="panelNav"><span><b>Back, forward and address in the sidebar</b><small>Chrome's toolbar already has these. Useful when you hide the toolbar in full screen.</small></span></label>

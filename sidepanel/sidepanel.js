@@ -181,7 +181,7 @@ function paintTile(li, f) {
 function render() {
   const sp = view.spaces.find((s) => s.id === view.activeSpaceId) || view.spaces[0];
   tint(document.documentElement, sp.color);
-  applySurface(view.settings.panelColor === 'space' ? 'space' : 'chrome');
+  applySurface(view.settings.panelColor === 'chrome' ? 'chrome' : 'space');
 
   $('top').hidden = !view.settings.panelNav;
   const cur = view.current;

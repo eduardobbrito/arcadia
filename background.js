@@ -33,7 +33,7 @@ const DEFAULT_SETTINGS = {
   sidebar: 'arcadia', // 'arcadia': Arcadia's sidebar in Chrome's side panel; 'chrome': Chrome's vertical tabs
   keepPinned: true, // with Chrome's vertical tabs: a closed pinned tab reopens asleep
   panelNav: false, // back/forward/address row at the top of Arcadia's sidebar
-  panelColor: 'chrome', // Arcadia's sidebar: 'chrome' takes Chrome's own side panel colour; 'space' is washed in the space's colour
+  panelColor: 'space', // Arcadia's sidebar: 'space' is washed in the space's colour; 'chrome' takes Chrome's own side panel colour
   archiveAfterHours: 0, // 0 = never
   miniWidth: 980,
   miniHeight: 700,

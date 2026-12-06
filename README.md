@@ -44,9 +44,9 @@ Chrome also draws a title row above the side panel (the extension's name and
 icon, a pin and a close button) and a margin around it. An extension cannot
 hide them, change what the row says, recolour them, or draw over them: the
 sidebar is a page Chrome places inside that frame, and anything it draws past
-its edges is cut off. With *Sidebar colour* set to *Blend with Chrome* (the
-default), Arcadia takes the colour Chrome paints the row and margin, so the
-three read as one column.
+its edges is cut off. With *Sidebar colour* set to *Blend with Chrome*,
+Arcadia takes the colour Chrome paints the row and margin, so the three read as
+one column.
 
 In full screen the toolbar hides if you turn off *View › Always Show Toolbar
 in Full Screen*; then switch on *Back, forward and address in the sidebar* in
@@ -56,7 +56,7 @@ Arcadia's settings.
 
 | | |
 |---|---|
-| **Sidebar** | In Chrome's side panel, in the colour Chrome paints around it so the two read as one (or washed in the current space's colour, in settings): your pinned tabs as a row of tiles, then the space's name and its open tabs. Drag to reorder, pin or unpin; right-click for more. |
+| **Sidebar** | In Chrome's side panel, washed in the current space's colour (or, in settings, the colour Chrome paints around it, so the two read as one): your pinned tabs as a row of tiles, then the space's name and its open tabs. Drag to reorder, pin or unpin; right-click for more. |
 | **Every tab group is a space** | Each tab group in the window is a space, in tab-strip order, with the group's name and colour. Tabs in no group are your first space. Switch with a two-finger swipe across the sidebar, the icons at the bottom, a shortcut, the command bar, or by clicking a tab or group in Chrome's own strip. |
 | **New tabs land in the current space** | Any tab you open joins the space you are in. |
 | **Pinned tabs** | Chrome's own pinned tabs, the same in every space, as a row of icon tiles at the top of the sidebar. Pin a tab in Chrome, or drag it to the top of the sidebar. Closing a pinned tab only puts it to sleep; its tile stays and wakes on click. If it wanders off to another page, hover its tile for the **Back** arrow. Middle-click closes. |

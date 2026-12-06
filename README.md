@@ -47,7 +47,7 @@ settings.
 | **Every tab group is a space** | Each tab group in the window is a space, in tab-strip order, with the group's name and colour. Tabs in no group are your first space. Switch with a two-finger swipe across the sidebar, the icons at the bottom, a shortcut, the command bar, or by clicking a tab or group in Chrome's own strip. |
 | **New tabs land in the current space** | Any tab you open joins the space you are in. |
 | **Pinned tabs** | Chrome's own pinned tabs, the same in every space. Pin a tab in Chrome or drag it above the line in the sidebar. Closing a pinned tab only puts it to sleep; it stays in the list and wakes on click. If it wanders off, hover for **Back**. |
-| **Command bar on ⌘T** | A floating bar over the page: type an address, a search, the name of an open tab, a pinned tab, or a command. ⌘↩ opens in a background tab. It also does sums. |
+| **Command bar on ⌘T** | The new tab is Arcadia's command bar, ready to type in: an address, a search, the name of an open tab, a pinned tab, or a command. ⌘↩ opens in a background tab. It also does sums. In settings it can float over the page you were on instead. |
 | **⇧⌘C copies the link** | With tracking parameters removed, and a small confirmation. |
 | **Mini window** | A small window with one page and no tab strip. Shift-click a link, right-click › *Open link in mini window*, or press the shortcut. ⌘O inside it moves the page to your main window. |
 | **Clear** | Closes the open tabs you are not using. The tab in front and tabs playing sound stay. |
@@ -75,9 +75,15 @@ every group open in the window is another, in tab-strip order. A space takes
 its name and colour from its group: rename or recolour the group in Chrome and
 the space follows, and the other way round. Arcadia adds an icon (shown as a
 coloured dot until you choose one), and finds it again by the group's name
-after a restart. Making a space in Arcadia makes a
-group; removing a space ungroups its tabs into the first space and closes
-nothing.
+after a restart. Removing a space ungroups its tabs into the first space and
+closes nothing.
+
+**A new space opens no tab.** Making a space in Arcadia shows it straight away,
+empty, while the page you were on stays in front. Chrome's groups need a tab,
+so the space gets its group when you open its first page; until then it is
+listed after the groups, in every window, and survives restarts. Going to a
+space with nothing of its own open, the first space included, works the same
+way: no tab is opened for it.
 
 **Switching folds, never closes.** Going to a space opens its group and folds
 the others, so Chrome's own tab strip stays in step with the sidebar. Opening a
@@ -120,11 +126,24 @@ inside one profile. For separate logins, use separate Chrome profiles and load
 Arcadia in each. Switching Chrome profiles from within Arcadia is not possible
 from an extension alone; it needs a small helper app on the Mac.
 
-**⌘T belongs to Chrome.** An extension cannot take the key. Arcadia instead
-notices Chrome's new tab the moment it appears, closes it, and shows the
-command bar over the page you were on. On pages Chrome protects (`chrome://`
-pages, the Web Store) the bar opens as a full tab instead. Turn this off in
-settings to get Chrome's normal new tab back.
+**⌘T opens Arcadia's new tab page.** An extension cannot take the key, but it
+can provide the new tab page, so the new tab is the command bar itself, with
+no flash of Chrome's own page. Chrome keeps the keyboard in its address bar on
+an extension's new tab page, so the page moves on at once to the bar's own
+address, which does get the keyboard; that is the address you see while the
+bar is open. Chrome also adds a line at the foot of the page naming the
+extension that provides it. While Arcadia is on, Chrome's own new tab page
+does not come back.
+
+With *New tab* set to *Over the page*, Arcadia closes the new tab and floats
+the bar over the page you were on, as Arc did, after a brief flash of the new
+tab. On pages Chrome protects (`chrome://` pages, the Web Store) the bar
+opens in the new tab instead.
+
+**Swiping moves one space per swipe.** A trackpad keeps sending scroll events
+after your fingers lift, so once a swipe has switched space, the rest of it is
+ignored until the events stop for a moment. A swipe back the other way counts
+at once.
 
 **The side panel has a minimum width** set by Chrome, wider than Arc's sidebar,
 and Chrome adds a small title row above it.

@@ -23,7 +23,7 @@ const NTP_RE = /^(chrome|edge|brave|vivaldi):\/\/(newtab|new-tab-page)/i;
 const BOOT_GRACE_MS = 4000;
 
 const DEFAULT_SETTINGS = {
-  newTabOpensBar: true, // swap Chrome's new tab for the command bar
+  newTabStyle: 'tab', // ⌘T: 'tab' (the new tab is the command bar) or 'overlay' (the bar over the page you were on)
   copyUrlShortcut: true, // ⇧⌘C on pages copies the link
   shiftClickMini: true, // shift-click a link opens it in a mini window
   cleanLinks: true, // copied links drop tracking parameters
@@ -54,9 +54,16 @@ const initialSpace = () => S.spaces.find((s) => s.initial) || S.spaces[0];
 const START_URL = `${BAR_URL}?mode=tab`;
 const spaceLabel = (sp) => `${sp.emoji ? `${sp.emoji} ` : ''}${sp.name || 'Untitled space'}`;
 // A space's start page: the full-tab command bar.
-const isStart = (t) => (t.url || t.pendingUrl || '').startsWith(START_URL);
+// Arcadia's new tab page counts too: it is the same command bar.
+const isStart = (t) => {
+  const u = t.url || t.pendingUrl || '';
+  return u.startsWith(START_URL) || NTP_RE.test(u);
+};
 // Each group's folded state as last seen, so a group opened in Chrome's tab strip can be told apart.
 const folded = new Map();
+// While Arcadia itself moves focus (handing a new tab to the bar, closing the bar), a
+// space on show without a tab stays on show.
+let holdShownUntil = 0;
 
 // ---------------------------------------------------------------- state
 
@@ -105,6 +112,7 @@ const ready = (async () => {
   T.seen ||= {};
   T.seenAll ||= {};
   T.spares ||= {}; // tabId -> groupId for spare start pages
+  T.pending ||= {}; // windowId -> a space on show that has no tab of its own to put in front
   T.noSpare ||= {}; // groupId -> true after the user closed that group's spare
   T.born ||= {};
 })();
@@ -221,6 +229,7 @@ function adopt(g, taken) {
       S.spaces.push(sp);
     }
     T.groupSpace[g.id] = sp.id;
+    if (sp.unopened) delete sp.unopened;
     spacesDirty = true;
   }
   // Chrome owns the name and colour, so a change made in its tab strip shows up here.
@@ -283,7 +292,10 @@ async function layout(windowId) {
     spacesDirty = false;
     await saveS('spaces', 'pinned');
   }
-  return { windowId, tabs, groups, gmap, groupOf, order: [initialSpace().id, ...groupOf.keys()] };
+  // A space made in Arcadia has no group until its first tab is opened: it is listed
+  // after the groups, in every window, until then.
+  const unopened = S.spaces.filter((sp) => sp.unopened && !groupOf.has(sp.id)).map((sp) => sp.id);
+  return { windowId, tabs, groups, gmap, groupOf, order: [initialSpace().id, ...groupOf.keys(), ...unopened] };
 }
 
 // Which space a tab is in. A new tab that is not grouped yet belongs to the space that
@@ -291,17 +303,21 @@ async function layout(windowId) {
 function spaceOfTab(t, L) {
   if (t.groupId !== -1 && L.gmap.has(t.groupId)) return L.gmap.get(t.groupId);
   const born = T.born[t.id];
-  if (born && L.groupOf.has(born)) return born;
+  if (born && L.order.includes(born)) return born;
   // A tab so new that Arcadia has not handled its creation yet belongs where the user is.
   // (Without this, a new tab in front would look like a move to the first space.)
   const here = T.activeSpace[L.windowId];
-  if (!t.pinned && !T.seen[t.id] && here && L.groupOf.has(here)) return here;
+  if (!t.pinned && !T.seen[t.id] && here && L.order.includes(here)) return here;
   return initialSpace().id;
 }
 
 // The space a window is in: the front tab's, unless that is a pinned tab, which every
 // space can show.
 function activeSpace(windowId, L) {
+  // A space on show without a tab of its own: the front tab still belongs to another space.
+  const shown = T.pending[windowId];
+  if (shown && L.order.includes(shown)) return (T.activeSpace[windowId] = shown);
+  delete T.pending[windowId];
   const front = L.tabs.find((t) => t.active);
   let sid;
   if (front && !front.pinned) sid = spaceOfTab(front, L);
@@ -316,9 +332,19 @@ function activeSpace(windowId, L) {
 async function joinSpace(L, tabIds, sid) {
   if (!tabIds.length) return;
   const g = L.groupOf.get(sid);
+  const sp = spaceById(sid);
   if (g) await chrome.tabs.group({ tabIds, groupId: g.id });
-  else if (sid === initialSpace().id) await chrome.tabs.ungroup(tabIds);
-  else return;
+  else if (sp?.initial) await chrome.tabs.ungroup(tabIds);
+  else if (sp?.unopened) {
+    // The space's first tab: now it gets its group.
+    const gid = await chrome.tabs.group({ tabIds, createProperties: { windowId: L.windowId } });
+    T.groupSpace[gid] = sid;
+    folded.set(gid, false);
+    await chrome.tabGroups.update(gid, { title: sp.name, color: sp.color, collapsed: false });
+    delete sp.unopened;
+    await saveS('spaces');
+    if (T.pending[L.windowId] === sid) delete T.pending[L.windowId];
+  } else return;
   for (const id of tabIds) delete T.born[id];
 }
 
@@ -408,10 +434,14 @@ async function reconcile(windowId) {
     for (const t of L.tabs) {
       const born = T.born[t.id];
       if (!born) continue;
-      if (t.pinned || t.groupId !== -1 || !L.groupOf.has(born)) {
+      const home = spaceById(born);
+      if (t.pinned || t.groupId !== -1 || !home || home.initial || !L.order.includes(born)) {
         delete T.born[t.id];
         continue;
       }
+      // A new tab in a space with no group yet makes the group once it shows a page; the
+      // command bar it opens with is not reason enough.
+      if (!L.groupOf.has(born) && isStart(t)) continue;
       if (!joins.has(born)) joins.set(born, []);
       joins.get(born).push(t.id);
     }
@@ -448,9 +478,10 @@ async function reconcile(windowId) {
 
     // Only the current space's group stays open; the rest fold away, never close.
     if (S.settings.collapseOtherSpaces) {
+      const frontGroup = L.tabs.find((t) => t.active)?.groupId;
       for (const g of L.groups) {
         const want = L.gmap.get(g.id) !== active;
-        if (g.collapsed === want) continue;
+        if (g.collapsed === want || (want && g.id === frontGroup)) continue;
         folded.set(g.id, want);
         await chrome.tabGroups.update(g.id, { collapsed: want }).catch(() => {});
       }
@@ -584,28 +615,28 @@ function freeName(name, L, exceptId = null) {
   return out;
 }
 
-async function switchSpace(windowId, sid, { noCreate = false } = {}) {
+async function switchSpace(windowId, sid) {
   if (windowId == null) return;
   const L = await layout(windowId);
   if (!L.order.includes(sid)) return;
   T.activeSpace[windowId] = sid;
+  delete T.pending[windowId];
   rememberSpace(sid);
-  const all = L.tabs.filter((t) => !t.pinned && spaceOfTab(t, L) === sid);
-  const own = all.filter((t) => !isStart(t));
-  const mine = own.length ? own : all; // the start page only when the space has nothing else
+  // The space's own tabs; its spare start page is not one of them.
+  const own = L.tabs.filter((t) => !t.pinned && !isStart(t) && spaceOfTab(t, L) === sid);
   // If the tab in front is already in this space (the user just picked it), keep it.
-  const target = mine.find((t) => t.active) || mine.find((t) => t.id === T.lastTab[`${windowId}:${sid}`]) || mine[mine.length - 1];
+  const target = own.find((t) => t.active) || own.find((t) => t.id === T.lastTab[`${windowId}:${sid}`]) || own[own.length - 1];
   const g = L.groupOf.get(sid);
+  if (g?.collapsed) {
+    folded.set(g.id, false);
+    await chrome.tabGroups.update(g.id, { collapsed: false }).catch(() => {});
+  }
   if (target) {
-    if (g?.collapsed) {
-      folded.set(g.id, false);
-      await chrome.tabGroups.update(g.id, { collapsed: false }).catch(() => {});
-    }
     if (!target.active) await chrome.tabs.update(target.id, { active: true });
-  } else if (!noCreate) {
-    // Only the first space can be empty (a group always holds a tab), and a window
-    // always shows a tab, so it gets a start page.
-    await createTab({ windowId, url: START_URL, active: true });
+  } else {
+    // Nothing of its own to show: the space is on show in the sidebar with no tab
+    // opened for it, and the page in front stays until you open something.
+    T.pending[windowId] = sid;
   }
   await reconcile(windowId);
 }
@@ -617,7 +648,8 @@ async function stepSpace(windowId, delta) {
   await switchSpace(windowId, L.order[(Math.max(cur, 0) + delta + L.order.length) % L.order.length]);
 }
 
-// A new space is a new tab group, holding a start page until something else is opened in it.
+// A new space opens no tab: it is on show in the sidebar straight away, and gets its tab
+// group (Chrome's groups need a tab) when its first tab is opened.
 async function createSpace(windowId, { name, emoji, color }) {
   if (windowId == null) return { ok: false };
   const L = await layout(windowId);
@@ -631,13 +663,10 @@ async function createSpace(windowId, { name, emoji, color }) {
   }
   if (emoji != null) sp.emoji = String(emoji).trim().slice(0, 8);
   if (COLOR_NAMES.includes(color)) sp.color = color;
+  sp.unopened = true;
   await saveS('spaces');
-  const tab = await createTab({ windowId, url: START_URL, active: true });
-  const gid = await chrome.tabs.group({ tabIds: [tab.id], createProperties: { windowId } });
-  T.groupSpace[gid] = sp.id;
-  folded.set(gid, false);
-  await chrome.tabGroups.update(gid, { title: sp.name, color: sp.color, collapsed: false });
   T.activeSpace[windowId] = sp.id;
+  T.pending[windowId] = sp.id;
   rememberSpace(sp.id);
   await reconcile(windowId);
   notify();
@@ -682,6 +711,7 @@ async function deleteSpace(id) {
   S.spaces.splice(S.spaces.indexOf(sp), 1);
   const first = initialSpace().id;
   for (const w in T.activeSpace) if (T.activeSpace[w] === id) T.activeSpace[w] = first;
+  for (const w in T.pending) if (T.pending[w] === id) delete T.pending[w];
   if (S.lastSpace === id) rememberSpace(first);
   await saveS('spaces', 'pinned');
   await reconcileAll();
@@ -799,7 +829,7 @@ async function openItem(windowId, id) {
       // That space's group is not open in this window: open the page here as an ordinary tab.
       return createTab({ windowId, url: f.item.url, active: true });
     }
-    await switchSpace(windowId, f.spaceId, { noCreate: true });
+    await switchSpace(windowId, f.spaceId);
   }
   tab = await createTab({ windowId, url: f.item.url, active: true, pinned: f.zone === 'favs' });
   liveMap(windowId)[id] = tab.id;
@@ -1032,6 +1062,7 @@ async function openBar(windowId, mode, { toggle = false } = {}) {
 
 // Chrome opened its new tab page: replace it with the command bar.
 async function interceptNewTab(tab) {
+  holdShownUntil = Date.now() + 1500;
   const w = tab.windowId;
   const prevId = (T.hist[w] || []).find((id) => id !== tab.id) ?? tab.openerTabId;
   const prev = prevId != null ? await getTab(prevId) : null;
@@ -1152,7 +1183,7 @@ async function barQuery(text, windowId, ctxTab, selfTab) {
   const ql = q.toLowerCase();
   const tokens = ql.split(/\s+/).filter(Boolean);
   const all = (await chrome.tabs.query({ windowType: 'normal' })).filter(
-    (t) => !(t.url || '').startsWith(BAR_URL) && t.id !== selfTab?.id,
+    (t) => !isStart(t) && !(t.url || '').startsWith(BAR_URL) && t.id !== selfTab?.id,
   );
   const tabItem = (t) => ({
     kind: 'tab',
@@ -1390,7 +1421,7 @@ async function route(m, sender) {
       return { ok: false };
     }
   }
-  const selfIsBar = !!tab && sender.frameId === 0 && (tab.url || sender.url || '').startsWith(BAR_URL);
+  const selfIsBar = !!tab && sender.frameId === 0 && (sender.url || tab.url || '').startsWith(BAR_URL);
   const windowId = tab?.windowId ?? m.windowId ?? T.lastNormal;
   const selfTab = selfIsBar ? tab : null;
   const mini = !!tab && !!T.mini[tab.windowId];
@@ -1474,19 +1505,37 @@ async function route(m, sender) {
       await chrome.sessions.restore(String(m.id));
       return;
     case 'bar:init': {
-      const sp = spaceById(T.activeSpace[windowId]) || initialSpace();
-      const many = windowId != null && (await layout(windowId)).order.length > 1;
-      return { ok: true, space: sp, multi: many, currentUrl: m.mode === 'current' ? ctxTab?.url || '' : '', empty: !ctxTab && !selfTab };
+      const L = windowId != null ? await layout(windowId) : null;
+      // A start page belongs to its own space, which need not be the one on show.
+      const sid = selfTab && L ? spaceOfTab(selfTab, L) : T.activeSpace[windowId];
+      const sp = spaceById(sid) || initialSpace();
+      const many = !!L && L.order.length > 1;
+      return { ok: true, space: sp, multi: many, newTabStyle: S.settings.newTabStyle, currentUrl: m.mode === 'current' ? ctxTab?.url || '' : '', empty: !ctxTab && !selfTab };
     }
     case 'bar:query':
       return barQuery(m.text, windowId, ctxTab, selfTab);
     case 'bar:run':
       return barRun(m, windowId, ctxTab, selfTab);
     case 'bar:dismiss': {
-      // Escape on a full-tab bar closes it unless it is the window's last tab.
+      // Escape on a full-tab bar goes back to the tab you came from and closes the bar,
+      // unless it is the window's last tab or the spare that keeps its space open.
       if (!selfTab) return;
-      const count = (await chrome.tabs.query({ windowId: selfTab.windowId })).length;
-      if (mini || count > 1) await chrome.tabs.remove(selfTab.id).catch(() => {});
+      if (mini) return void (await chrome.tabs.remove(selfTab.id).catch(() => {}));
+      const wtabs = await chrome.tabs.query({ windowId: selfTab.windowId });
+      const prev = (T.hist[selfTab.windowId] || []).map((id) => wtabs.find((t) => t.id === id)).find((t) => t && t.id !== selfTab.id);
+      const spare = selfTab.groupId !== -1 && wtabs.filter((t) => t.groupId === selfTab.groupId && !isStart(t)).length <= 1;
+      // Leaving the bar of a space that has nothing else open goes back to showing that
+      // space with no tab, rather than to the tab of another space.
+      const L = await layout(selfTab.windowId);
+      const sid = spaceOfTab(selfTab, L);
+      const empty = !L.tabs.some((t) => !t.pinned && !isStart(t) && spaceOfTab(t, L) === sid);
+      if (empty) {
+        T.pending[selfTab.windowId] = sid;
+        T.activeSpace[selfTab.windowId] = sid;
+        holdShownUntil = Date.now() + 1500;
+      }
+      if (prev) await chrome.tabs.update(prev.id, { active: true });
+      if (!spare && wtabs.length > 1) await chrome.tabs.remove(selfTab.id).catch(() => {});
       return;
     }
     case 'bar:open':
@@ -1508,6 +1557,7 @@ async function route(m, sender) {
         if (k in (m.patch || {}) && typeof m.patch[k] === typeof DEFAULT_SETTINGS[k]) patch[k] = m.patch[k];
       }
       if ('sidebar' in patch && !['arcadia', 'chrome'].includes(patch.sidebar)) delete patch.sidebar;
+      if ('newTabStyle' in patch && !['tab', 'overlay'].includes(patch.newTabStyle)) delete patch.newTabStyle;
       Object.assign(S.settings, patch);
       await saveS('settings');
       syncAlarm();
@@ -1566,7 +1616,7 @@ chrome.tabs.onCreated.addListener((tab) =>
     if (win.type !== 'normal') return;
     const url = tab.pendingUrl || tab.url || '';
     const booting = Date.now() - T.boot < BOOT_GRACE_MS;
-    if (!booting && tab.active && S.settings.newTabOpensBar && NTP_RE.test(url)) {
+    if (!booting && tab.active && S.settings.newTabStyle === 'overlay' && NTP_RE.test(url)) {
       T.seen[tab.id] = true;
       await interceptNewTab(tab);
       return;
@@ -1601,6 +1651,8 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) =>
     if (left && left.windowId === windowId && (left.url || '').startsWith(BAR_URL) && left.groupId === -1) {
       chrome.tabs.remove(left.id).catch(() => {});
     } else if (left && left.groupId !== -1) scheduleReconcile(windowId, 30);
+    // Picking a tab ends showing a space that had no tab of its own.
+    if (Date.now() > holdShownUntil) delete T.pending[windowId];
     if (!tab.pinned) {
       // Going to a tab in another space, from the sidebar, the command bar or Chrome's
       // own tab strip, switches to that space.
@@ -1652,7 +1704,7 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) =>
         }, 150);
       }
     }
-    if (info.pinned !== undefined || info.groupId !== undefined) scheduleReconcile(w);
+    if (info.pinned !== undefined || info.groupId !== undefined || (info.url && T.born[tabId])) scheduleReconcile(w);
     if (VIEW_KEYS.some((k) => k in info)) notify(w);
   }),
 );

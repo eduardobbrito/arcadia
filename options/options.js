@@ -19,6 +19,12 @@ for (const el of document.querySelectorAll('[data-key]')) {
   else el.value = String(settings[key] ?? '');
   el.addEventListener('change', () => {
     const value = el.type === 'checkbox' ? el.checked : el.dataset.kind === 'text' ? el.value : Number(el.value);
+    // The new tab page reads this before it can ask the service worker (bar/newtab.js).
+    if (key === 'newTabStyle') {
+      try {
+        localStorage.setItem('arcadia:newtab', value);
+      } catch {}
+    }
     if (el.type === 'number' && !(value >= Number(el.min) && value <= Number(el.max))) return;
     send('settings:set', { patch: { [key]: value } });
   });

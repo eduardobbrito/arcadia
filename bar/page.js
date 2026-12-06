@@ -35,6 +35,11 @@ const bar = mountBar(document.getElementById('root'), {
     label.textContent = mode === 'mini' ? 'Mini window' : spaceLabel(r.space);
     // In Chrome's tab strip a space's start page reads as the space.
     if (mode === 'tab') document.title = spaceName(r.space);
+    // Remembered for the next new tab, so it opens already in these colours (see early.js).
+    try {
+      if (mode === 'tab') localStorage.setItem('arcadia:paint', getComputedStyle(document.body).backgroundColor);
+      if (r.newTabStyle) localStorage.setItem('arcadia:newtab', r.newTabStyle);
+    } catch {}
     label.hidden = false;
   },
 });

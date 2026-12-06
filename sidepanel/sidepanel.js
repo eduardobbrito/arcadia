@@ -188,7 +188,7 @@ function render() {
 
   $('empty').hidden = view.today.length > 0;
   $('empty').textContent = view.pinned.length
-    ? `No other tabs open in ${spaceName(sp)}.`
+    ? `Nothing open in ${spaceName(sp)} yet. Press ${isMac ? '⌘T' : 'Ctrl+T'} to open something here.`
     : `Nothing open in ${spaceName(sp)} yet. Press ${isMac ? '⌘T' : 'Ctrl+T'} to start, or drag a tab above the line to pin it in every space.`;
   $('clear').hidden = view.today.filter((t) => !t.active && !t.audible).length === 0;
 

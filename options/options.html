@@ -30,7 +30,7 @@
         <strong>Keep one sidebar.</strong> If Chrome's vertical tabs are on, you will see two. Right-click Chrome's tab strip and choose “Show Tabs Horizontally”. Chrome does not let an extension restyle or hide that strip, so this step is yours.
       </li>
       <li>
-        <strong>Press <kbd class="mod-t"></kbd>.</strong> The command bar opens over the page you are on. Type an address, a search, or the name of an open tab.
+        <strong>Press <kbd class="mod-t"></kbd>.</strong> The new tab opens as Arcadia's command bar. Type an address, a search, or the name of an open tab. The first time, Chrome may ask whether to keep the new tab page Arcadia provides: keep it.
       </li>
       <li>
         <strong>Keep your spaces across restarts.</strong> In Chrome's settings, set “On startup” to “Continue where you left off”. Chrome then reopens every tab group that was open when you quit, and each one comes back as a space.
@@ -49,7 +49,12 @@
   <section>
     <h2>Behaviour</h2>
     <div class="opts">
-    <label class="opt"><input type="checkbox" data-key="newTabOpensBar"><span><b>New tab opens the command bar</b><small>Chrome's blank new tab is replaced by the command bar over the current page.</small></span></label>
+    <label class="opt select"><span><b>New tab (<kbd class="mod-t"></kbd>)</b><small>In the new tab, the command bar is there the moment the tab opens. Over the page, it floats over the page you were on, after a brief flash of the new tab. While Arcadia is on, Chrome's own new tab page is not shown either way.</small></span>
+      <select data-key="newTabStyle" data-kind="text">
+        <option value="tab">In the new tab</option>
+        <option value="overlay">Over the page</option>
+      </select>
+    </label>
     <label class="opt"><input type="checkbox" data-key="copyUrlShortcut"><span><b><kbd class="mod-shift-c"></kbd> copies the page link</b><small>Works on web pages without assigning a shortcut. Turn off to get Chrome's element inspector back on that key.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="cleanLinks"><span><b>Clean copied links</b><small>Tracking parameters such as utm_source and fbclid are left out.</small></span></label>
     <label class="opt"><input type="checkbox" data-key="shiftClickMini"><span><b>Shift-click opens a link in a mini window</b><small>A small window with one page and no tabs. Press <kbd class="mod-o"></kbd> inside it to move the page to your main window.</small></span></label>

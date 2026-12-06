@@ -94,7 +94,6 @@ const ready = (async () => {
     boot: Date.now(),
     groupSpace: {}, // groupId -> spaceId
     activeSpace: {}, // windowId -> spaceId
-    lastTab: {}, // `${windowId}:${spaceId}` -> tabId
     live: {}, // windowId -> { itemId: tabId } for pinned entries and favorites
     mini: {}, // windowId -> true
     hist: {}, // windowId -> recently active tab ids
@@ -112,9 +111,10 @@ const ready = (async () => {
   T.seen ||= {};
   T.seenAll ||= {};
   T.spares ||= {}; // tabId -> groupId for spare start pages
-  T.pending ||= {}; // windowId -> a space on show that has no tab of its own to put in front
+  T.pending ||= {}; // windowId -> a space on show while the tab in front belongs to another
   T.noSpare ||= {}; // groupId -> true after the user closed that group's spare
   T.born ||= {};
+  delete T.lastTab; // kept by 0.4 and earlier
 })();
 
 const saveS = (...keys) => chrome.storage.local.set(Object.fromEntries(keys.map((k) => [k, S[k]])));
@@ -314,7 +314,7 @@ function spaceOfTab(t, L) {
 // The space a window is in: the front tab's, unless that is a pinned tab, which every
 // space can show.
 function activeSpace(windowId, L) {
-  // A space on show without a tab of its own: the front tab still belongs to another space.
+  // A space on show while the tab in front still belongs to another space.
   const shown = T.pending[windowId];
   if (shown && L.order.includes(shown)) return (T.activeSpace[windowId] = shown);
   delete T.pending[windowId];
@@ -615,28 +615,22 @@ function freeName(name, L, exceptId = null) {
   return out;
 }
 
+// Going to a space shows its tabs in the sidebar and opens none of them: the page in
+// front stays until you pick a tab, so you can move through spaces looking for the one
+// you want without loading every space's last tab on the way.
 async function switchSpace(windowId, sid) {
   if (windowId == null) return;
   const L = await layout(windowId);
   if (!L.order.includes(sid)) return;
   T.activeSpace[windowId] = sid;
-  delete T.pending[windowId];
   rememberSpace(sid);
-  // The space's own tabs; its spare start page is not one of them.
-  const own = L.tabs.filter((t) => !t.pinned && !isStart(t) && spaceOfTab(t, L) === sid);
-  // If the tab in front is already in this space (the user just picked it), keep it.
-  const target = own.find((t) => t.active) || own.find((t) => t.id === T.lastTab[`${windowId}:${sid}`]) || own[own.length - 1];
+  const front = L.tabs.find((t) => t.active);
+  if (front && !front.pinned && spaceOfTab(front, L) === sid) delete T.pending[windowId];
+  else T.pending[windowId] = sid;
   const g = L.groupOf.get(sid);
   if (g?.collapsed) {
     folded.set(g.id, false);
     await chrome.tabGroups.update(g.id, { collapsed: false }).catch(() => {});
-  }
-  if (target) {
-    if (!target.active) await chrome.tabs.update(target.id, { active: true });
-  } else {
-    // Nothing of its own to show: the space is on show in the sidebar with no tab
-    // opened for it, and the page in front stays until you open something.
-    T.pending[windowId] = sid;
   }
   await reconcile(windowId);
 }
@@ -872,6 +866,20 @@ async function clearToday(windowId) {
   // The tab in front and anything playing sound stay open.
   const ids = view.today.filter((t) => !t.active && !t.audible).map((t) => t.id);
   if (!ids.length) return;
+  // A space on show while another space's page is in front can have every tab cleared.
+  // Closing a group's last tab would delete the group, and the space with it, so the
+  // space's start page stays behind, as an empty space shows in Arc.
+  const L = await layout(windowId);
+  const g = L.groupOf.get(view.activeSpaceId);
+  const gone = new Set(ids);
+  if (g && L.tabs.filter((t) => t.groupId === g.id).every((t) => gone.has(t.id))) {
+    const inGroup = L.tabs.filter((t) => t.groupId === g.id);
+    const spare = await createTab({ windowId, url: START_URL, active: false, index: Math.max(...inGroup.map((t) => t.index)) + 1 });
+    T.seen[spare.id] = true;
+    T.spares[spare.id] = g.id;
+    delete T.noSpare[g.id];
+    await chrome.tabs.group({ tabIds: [spare.id], groupId: g.id });
+  }
   await chrome.tabs.remove(ids).catch(() => {});
   return { ok: true, closed: ids.length };
 }
@@ -1651,13 +1659,12 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) =>
     if (left && left.windowId === windowId && (left.url || '').startsWith(BAR_URL) && left.groupId === -1) {
       chrome.tabs.remove(left.id).catch(() => {});
     } else if (left && left.groupId !== -1) scheduleReconcile(windowId, 30);
-    // Picking a tab ends showing a space that had no tab of its own.
+    // Picking a tab ends showing a space whose tabs were not in front.
     if (Date.now() > holdShownUntil) delete T.pending[windowId];
     if (!tab.pinned) {
       // Going to a tab in another space, from the sidebar, the command bar or Chrome's
       // own tab strip, switches to that space.
       const sid = spaceOfTab(tab, await layout(windowId));
-      T.lastTab[`${windowId}:${sid}`] = tabId;
       if (T.activeSpace[windowId] !== sid) {
         T.activeSpace[windowId] = sid;
         rememberSpace(sid);
@@ -1733,7 +1740,6 @@ chrome.tabs.onRemoved.addListener((tabId, info) =>
         }
       }
     }
-    for (const k in T.lastTab) if (T.lastTab[k] === tabId) delete T.lastTab[k];
     for (const d in T.docs) if (T.docs[d] === tabId) delete T.docs[d];
     const h = T.hist[info.windowId];
     if (h) T.hist[info.windowId] = h.filter((id) => id !== tabId);
@@ -1747,7 +1753,6 @@ chrome.tabs.onReplaced.addListener((added, removed) =>
     T.seen[added] = true;
     delete T.seen[removed];
     for (const w in T.hist) T.hist[w] = T.hist[w].map((id) => (id === removed ? added : id));
-    for (const k in T.lastTab) if (T.lastTab[k] === removed) T.lastTab[k] = added;
     notify();
   }),
 );

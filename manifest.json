@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Arcadia: spaces, sidebar and command bar",
   "short_name": "Arcadia",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "An Arc-style sidebar for Chrome: every tab group is a space, pinned tabs, swipe between spaces, a command bar on new tab, mini windows and one-key link copying. Private: no network, no tracking.",
   "minimum_chrome_version": "121",
   "permissions": [

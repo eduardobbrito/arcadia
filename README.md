@@ -50,7 +50,7 @@ settings.
 | **Command bar on ⌘T** | The new tab is Arcadia's command bar, ready to type in: an address, a search, the name of an open tab, a pinned tab, or a command. ⌘↩ opens in a background tab. It also does sums. In settings it can float over the page you were on instead. |
 | **⇧⌘C copies the link** | With tracking parameters removed, and a small confirmation. |
 | **Mini window** | A small window with one page and no tab strip. Shift-click a link, right-click › *Open link in mini window*, or press the shortcut. ⌘O inside it moves the page to your main window. |
-| **Clear** | Closes the open tabs you are not using. The tab in front and tabs playing sound stay. |
+| **Clear** | Closes the open tabs you are not using. The tab in front and tabs playing sound stay. Cleared down to nothing, a space keeps its start page, so the space stays. |
 | **Recently closed** | The clock at the bottom lists Chrome's own recently-closed tabs. |
 
 ## Shortcuts
@@ -78,17 +78,25 @@ coloured dot until you choose one), and finds it again by the group's name
 after a restart. Removing a space ungroups its tabs into the first space and
 closes nothing.
 
-**A new space opens no tab.** Making a space in Arcadia shows it straight away,
-empty, while the page you were on stays in front. Chrome's groups need a tab,
-so the space gets its group when you open its first page; until then it is
-listed after the groups, in every window, and survives restarts. Going to a
-space with nothing of its own open, the first space included, works the same
-way: no tab is opened for it.
+**Going to a space opens none of its tabs.** Swipe, click a space or use a
+shortcut and the sidebar shows that space's tabs, with none of them in front:
+the page you were on stays until you pick one. So you can move through your
+spaces looking for the tab you want without each space's last tab loading on
+the way. Picking a tab, in the sidebar or in Chrome's strip, brings it to the
+front, and that is the space you are in. A new tab (⌘T) opens in the space on
+show.
+
+**A new space opens no tab either.** Making a space in Arcadia shows it
+straight away, empty. Chrome's groups need a tab, so the space gets its group
+when you open its first page; until then it is listed after the groups, in
+every window, and survives restarts.
 
 **Switching folds, never closes.** Going to a space opens its group and folds
-the others, so Chrome's own tab strip stays in step with the sidebar. Opening a
-folded group in Chrome's strip, or clicking one of its tabs, switches to that
-space.
+the others, so Chrome's own tab strip stays in step with the sidebar. The group
+of the page in front stays open too until you pick another tab, since Chrome
+cannot fold the group of the tab in front without bringing another tab
+forward. Opening a folded group in Chrome's strip, or clicking one of its tabs,
+switches to that space.
 
 **Closed groups are out of reach.** Chrome gives extensions no way to list or
 reopen a closed group, its name or its tabs. A space therefore shows only while
@@ -142,8 +150,9 @@ opens in the new tab instead.
 
 **Swiping moves one space per swipe.** A trackpad keeps sending scroll events
 after your fingers lift, so once a swipe has switched space, the rest of it is
-ignored until the events stop for a moment. A swipe back the other way counts
-at once.
+ignored until it dies down: the events stop for a moment, or shrink to almost
+nothing for a few in a row, as they do when the momentum fades or your fingers
+rest on the trackpad. A swipe back the other way counts at once.
 
 **The side panel has a minimum width** set by Chrome, wider than Arc's sidebar,
 and Chrome adds a small title row above it.
